@@ -2,8 +2,10 @@
 
 namespace App\Services;
 
+use App\Mail\PaymentReceiptMail;
 use App\Models\IoTecSubscriptionTransaction;
 use App\Models\BillingEventLog;
+use App\Notifications\PaymentSuccessfulNotification;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\PaymentGateway;
@@ -11,8 +13,10 @@ use App\Models\SubscriptionPlan;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
+use Throwable;
 
 class SubscriptionPaymentActivationService
 {
@@ -25,7 +29,28 @@ class SubscriptionPaymentActivationService
             );
         }
 
-        return DB::transaction(function () use ($transaction) {
+        $receiptPayment = null;
+
+        $activatedUser = DB::transaction(function () use ($transaction, &$receiptPayment) {
+            /*
+             * Lock the transaction row so the webhook and the app's status
+             * polling can't both treat the same payment as its first
+             * activation - that decides whether a receipt is sent below.
+             */
+            $firstActivation = IoTecSubscriptionTransaction::query()
+                ->whereKey($transaction->id)
+                ->lockForUpdate()
+                ->value('activated_at') === null;
+
+            /*
+             * Already activated: do nothing. Running the activation again
+             * would push the expiry forward another full term for the same
+             * single payment (e.g. the app's status poll after the webhook).
+             */
+            if (! $firstActivation) {
+                return User::query()->findOrFail($this->recipientId($transaction));
+            }
+
             /*
              * The subscription goes to the beneficiary when the payer paid
              * on someone else's behalf; the payment, invoice and receipt
@@ -102,8 +127,66 @@ class SubscriptionPaymentActivationService
 
             app(SubscriptionAdminNotificationService::class)->notify($user);
 
+            if ($payment) {
+                $receiptPayment = $payment;
+            }
+
             return $user->fresh();
         });
+
+        // Sent only after the activation has committed, so a receipt never
+        // goes out for a payment that was rolled back.
+        if ($receiptPayment) {
+            $this->sendReceipt($receiptPayment);
+        }
+
+        return $activatedUser;
+    }
+
+    /**
+     * Thank the payer and email their receipt (with the PDF attached), the
+     * same way the card, webhook and admin-approval paths do. A mail
+     * failure is logged but never undoes the activation.
+     */
+    private function sendReceipt(Payment $payment): void
+    {
+        $payer = $payment->user;
+
+        if (! $payer) {
+            return;
+        }
+
+        try {
+            $payer->notify(new PaymentSuccessfulNotification($payment));
+        } catch (Throwable $e) {
+            report($e);
+        }
+
+        if (! $payer->email) {
+            return;
+        }
+
+        try {
+            Mail::to($payer->email)->send(new PaymentReceiptMail($payment));
+
+            if (Schema::hasTable('billing_event_logs')) {
+                BillingEventLog::record('receipt_emailed', $payer->id, [
+                    'payment_id' => $payment->id,
+                    'recipient_email' => $payer->email,
+                ]);
+            }
+        } catch (Throwable $e) {
+            report($e);
+
+            if (Schema::hasTable('billing_event_logs')) {
+                BillingEventLog::record('receipt_emailed', $payer->id, [
+                    'payment_id' => $payment->id,
+                    'recipient_email' => $payer->email,
+                    'status' => 'failed',
+                    'details' => $e->getMessage(),
+                ]);
+            }
+        }
     }
 
     /**

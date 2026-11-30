@@ -233,18 +233,18 @@
             <div class="pm-form-panel" role="tabpanel" id="{{ $modalId }}-panel-3" aria-labelledby="{{ $modalId }}-tab-3" data-pm-form-panel="3" hidden>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label for="client_id-{{ $modalId }}" class="{{ $pmLabel }}">API Key</label>
+                        <label for="client_id-{{ $modalId }}" class="{{ $pmLabel }}">Client ID</label>
                         <input type="password" id="client_id-{{ $modalId }}" name="client_id" autocomplete="off"
                                placeholder="{{ $gateway->client_id ? $pmSaved : '' }}" class="pm-input" data-aggregator-required>
                     </div>
                     <div>
-                        <label for="client_secret-{{ $modalId }}" class="{{ $pmLabel }}">API Secret</label>
+                        <label for="client_secret-{{ $modalId }}" class="{{ $pmLabel }}">Client Secret</label>
                         <input type="password" id="client_secret-{{ $modalId }}" name="client_secret" autocomplete="off"
                                placeholder="{{ $gateway->client_secret ? $pmSaved : '' }}" class="pm-input" data-aggregator-required>
                     </div>
                 </div>
                 <div>
-                    <label for="wallet_guid-{{ $modalId }}" class="{{ $pmLabel }}">Merchant / Account ID</label>
+                    <label for="wallet_guid-{{ $modalId }}" class="{{ $pmLabel }}">Wallet ID</label>
                     <input type="password" id="wallet_guid-{{ $modalId }}" name="wallet_guid" autocomplete="off"
                            placeholder="{{ $gateway->wallet_guid ? $pmSaved : '' }}" class="pm-input">
                 </div>

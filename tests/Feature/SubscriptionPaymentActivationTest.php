@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Mail\PaymentReceiptMail;
 use App\Models\IoTecSubscriptionTransaction;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Services\SubscriptionPaymentActivationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -65,6 +67,85 @@ class SubscriptionPaymentActivationTest extends TestCase
             'payment_id' => $paymentId,
             'status' => 'paid',
         ]);
+    }
+
+    public function test_successful_iotec_activation_emails_the_payer_one_receipt(): void
+    {
+        Mail::fake();
+        Notification::fake();
+
+        $user = User::factory()->create();
+        $plan = SubscriptionPlan::create([
+            'key' => 'receipt-monthly',
+            'name' => 'Receipt Monthly',
+            'duration_months' => 1,
+            'discount_percent' => 0,
+            'flat_price' => 100,
+            'is_enabled' => true,
+            'sort_order' => 99,
+        ]);
+        $transaction = IoTecSubscriptionTransaction::create([
+            'user_id' => $user->id,
+            'subscription_plan_id' => $plan->id,
+            'external_id' => (string) Str::uuid(),
+            'payment_channel' => 'mobile_money',
+            'payer' => '256700000000',
+            'amount' => 100,
+            'currency' => 'UGX',
+            'status' => 'success',
+            'paid_at' => now(),
+        ]);
+
+        $service = app(SubscriptionPaymentActivationService::class);
+        $service->activateFromIoTec($transaction);
+        // A repeat (webhook after the app's status poll) must not re-send it.
+        $service->activateFromIoTec($transaction->fresh());
+
+        Mail::assertQueued(PaymentReceiptMail::class, 1);
+        Mail::assertQueued(PaymentReceiptMail::class, fn (PaymentReceiptMail $mail) => $mail->hasTo($user->email)
+            && $mail->payment->id === $transaction->fresh()->payment_id);
+        Notification::assertSentToTimes($user, \App\Notifications\PaymentSuccessfulNotification::class, 1);
+
+        $html = (new PaymentReceiptMail(\App\Models\Payment::findOrFail($transaction->fresh()->payment_id)))->render();
+        $this->assertStringContainsString('Thank you for your payment', $html);
+        $this->assertStringContainsString('Receipt Monthly', $html);
+    }
+
+    public function test_repeat_iotec_activation_does_not_extend_the_subscription_again(): void
+    {
+        Notification::fake();
+
+        $user = User::factory()->create();
+        $plan = SubscriptionPlan::create([
+            'key' => 'repeat-monthly',
+            'name' => 'Repeat Monthly',
+            'duration_months' => 1,
+            'discount_percent' => 0,
+            'flat_price' => 100,
+            'is_enabled' => true,
+            'sort_order' => 99,
+        ]);
+        $transaction = IoTecSubscriptionTransaction::create([
+            'user_id' => $user->id,
+            'subscription_plan_id' => $plan->id,
+            'external_id' => (string) Str::uuid(),
+            'payment_channel' => 'mobile_money',
+            'payer' => '256700000000',
+            'amount' => 100,
+            'currency' => 'UGX',
+            'status' => 'success',
+            'paid_at' => now(),
+        ]);
+
+        $service = app(SubscriptionPaymentActivationService::class);
+        $service->activateFromIoTec($transaction);
+        $expiresAt = $user->fresh()->subscription_expires_at;
+
+        $this->travel(2)->days();
+        $service->activateFromIoTec($transaction->fresh());
+
+        $this->assertEquals($expiresAt, $user->fresh()->subscription_expires_at);
+        $this->assertSame(1, \App\Models\Payment::where('user_id', $user->id)->count());
     }
 
     public function test_successful_iotec_activation_notifies_every_admin_in_app(): void

@@ -217,18 +217,18 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label for="client_id" class="block text-sm font-medium text-slate-700 mb-1">API Key</label>
+                    <label for="client_id" class="block text-sm font-medium text-slate-700 mb-1">Client ID</label>
                     <input type="password" id="client_id" name="client_id" autocomplete="off"
                            placeholder="{{ $gateway->client_id ? '•••••••• (saved - leave blank to keep it)' : '' }}" class="pm-input">
                 </div>
                 <div>
-                    <label for="client_secret" class="block text-sm font-medium text-slate-700 mb-1">API Secret</label>
+                    <label for="client_secret" class="block text-sm font-medium text-slate-700 mb-1">Client Secret</label>
                     <input type="password" id="client_secret" name="client_secret" autocomplete="off"
                            placeholder="{{ $gateway->client_secret ? '•••••••• (saved - leave blank to keep it)' : '' }}" class="pm-input">
                 </div>
             </div>
             <div>
-                <label for="wallet_guid" class="block text-sm font-medium text-slate-700 mb-1">Merchant / Account ID</label>
+                <label for="wallet_guid" class="block text-sm font-medium text-slate-700 mb-1">Wallet ID</label>
                 <input type="password" id="wallet_guid" name="wallet_guid" autocomplete="off"
                        placeholder="{{ $gateway->wallet_guid ? '•••••••• (saved - leave blank to keep it)' : '' }}" class="pm-input">
             </div>
