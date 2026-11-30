@@ -118,6 +118,36 @@ class CrudFormLayoutTest extends TestCase
         }
     }
 
+    public function test_payment_gateway_modals_keep_every_panel_inside_the_dialog_body(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'system_role' => 'super_admin']);
+        $gateway = PaymentGateway::create([
+            'type' => 'mobile_money',
+            'name' => 'Test MoMo',
+            'is_enabled' => true,
+            'config' => [],
+        ]);
+
+        $html = $this->actingAs($admin)
+            ->get(route('admin.payment-gateways.index'))
+            ->assertOk()
+            ->getContent();
+
+        $dom = new \DOMDocument();
+        libxml_use_internal_errors(true);
+        $dom->loadHTML($html);
+        libxml_clear_errors();
+        $xpath = new \DOMXPath($dom);
+
+        foreach (['gateway-create-modal', 'gateway-edit-modal-' . $gateway->id] as $modalId) {
+            $body = "//dialog[@id='{$modalId}']/form/div[contains(@class, 'pm-gateway-dialog-body')]";
+            $this->assertSame(1, $xpath->query($body)->length, "{$modalId} has no dialog body");
+            $this->assertSame(4, $xpath->query("{$body}/div[@data-pm-form-panel]")->length, "{$modalId} panels escaped the dialog body");
+            $this->assertSame(1, $xpath->query("//dialog[@id='{$modalId}']/form/div[contains(@class, 'pm-gateway-dialog-footer')]")->length);
+            $this->assertSame(1, $xpath->query("{$body}//textarea[@name='instructions']")->length);
+        }
+    }
+
     public function test_select_starts_with_a_choose_placeholder(): void
     {
         $this->actingAs($this->subscriber())
