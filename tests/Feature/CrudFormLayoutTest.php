@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Models\PaymentGateway;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -95,6 +96,26 @@ class CrudFormLayoutTest extends TestCase
             ->assertDontSee('erodes margin fast')
             ->assertSee('placeholder="Blank = no extra members"', false)
             ->assertSee('(none ticked = all features)');
+    }
+
+    public function test_payment_gateway_create_and_edit_forms_render_tabs(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'system_role' => 'super_admin']);
+        $gateway = PaymentGateway::create([
+            'type' => 'bank',
+            'name' => 'Test Bank',
+            'is_enabled' => true,
+            'config' => [],
+        ]);
+
+        foreach ([route('admin.payment-gateways.create'), route('admin.payment-gateways.edit', $gateway)] as $url) {
+            $this->actingAs($admin)
+                ->get($url)
+                ->assertOk()
+                ->assertSee('data-pm-form-tabs', false)
+                ->assertSeeInOrder(['General', 'Payment Details', 'API Connection'], false)
+                ->assertSee('data-pm-form-panel="2"', false);
+        }
     }
 
     public function test_select_starts_with_a_choose_placeholder(): void

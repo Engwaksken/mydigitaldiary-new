@@ -18,6 +18,13 @@
             @method('PUT')
         @endif
 
+        <div class="pm-form-tabs" role="tablist" aria-label="Gateway sections" data-pm-form-tabs>
+            <button type="button" role="tab" id="gateway-tab-0" aria-controls="gateway-panel-0" aria-selected="true" tabindex="0" data-pm-form-tab="0" class="pm-form-tab is-active">General</button>
+            <button type="button" role="tab" id="gateway-tab-1" aria-controls="gateway-panel-1" aria-selected="false" tabindex="-1" data-pm-form-tab="1" class="pm-form-tab">Payment Details</button>
+            <button type="button" role="tab" id="gateway-tab-2" aria-controls="gateway-panel-2" aria-selected="false" tabindex="-1" data-pm-form-tab="2" data-aggregator-tab class="pm-form-tab">API Connection</button>
+        </div>
+
+        <div class="pm-form-panel" role="tabpanel" id="gateway-panel-0" aria-labelledby="gateway-tab-0" data-pm-form-panel="0">
         <div>
             <label for="type" class="block text-sm font-medium text-slate-700 mb-1">Type</label>
             <select id="type" name="type" onchange="togglePaymentGatewayFields()"
@@ -48,8 +55,14 @@
                    class="rounded border-slate-300 text-[var(--brand-1)] focus:ring-[var(--brand-2)]">
             <label for="is_enabled" class="text-sm text-slate-700">Enabled (visible to users)</label>
         </div>
+        <div>
+            <label for="instructions" class="block text-sm font-medium text-slate-700 mb-1">Instructions shown to users</label>
+            <textarea id="instructions" name="instructions" rows="3" placeholder="e.g. Use your account email as the transfer reference (optional)" class="pm-input">{{ old('instructions', $gateway->instructions) }}</textarea>
+        </div>
+        </div>
 
         {{-- Bank fields --}}
+        <div class="pm-form-panel" role="tabpanel" id="gateway-panel-1" aria-labelledby="gateway-tab-1" data-pm-form-panel="1" hidden>
         <fieldset id="fields-bank" class="space-y-4 border-t pt-4">
             <legend class="text-sm font-semibold text-slate-700 mb-1">Bank Details</legend>
             <div>
@@ -108,8 +121,10 @@
                        class="pm-input">
             </div>
         </fieldset>
+        </div>
 
         {{-- Aggregator fields (IoTec, etc.) --}}
+        <div class="pm-form-panel" role="tabpanel" id="gateway-panel-2" aria-labelledby="gateway-tab-2" data-pm-form-panel="2" hidden>
         <fieldset id="fields-aggregator" class="space-y-4 border-t pt-4">
             <legend class="text-sm font-semibold text-slate-700 mb-1">Aggregator API (automated collection)</legend>
 
@@ -252,14 +267,6 @@
                 </div>
             </div>
         </fieldset>
-
-        <div>
-            <label for="instructions" class="block text-sm font-medium text-slate-700 mb-1">
-                Instructions shown to users
-            </label>
-            <textarea id="instructions" name="instructions" rows="3"
-                      placeholder="e.g. Use your account email as the transfer reference (optional)"
-                      class="pm-input">{{ old('instructions', $gateway->instructions) }}</textarea>
         </div>
 
         <div class="flex items-center gap-3 pt-2">
@@ -270,6 +277,7 @@
         </div>
     </form>
 
+    @include('partials.form-tabs')
     <script>
         function togglePaymentGatewayFields() {
             var type = document.getElementById('type').value;
@@ -283,6 +291,9 @@
             // with fields-mobile_money the way the others are.
             var showAggregatorFields = (type === 'mobile_money' || type === 'aggregator');
             document.getElementById('fields-aggregator').style.display = showAggregatorFields ? 'block' : 'none';
+            document.querySelectorAll('[data-aggregator-tab]').forEach(function (tab) {
+                tab.hidden = !showAggregatorFields;
+            });
         }
         document.addEventListener('DOMContentLoaded', togglePaymentGatewayFields);
     </script>
