@@ -431,6 +431,9 @@
                         'weekly_appreciation' => ['Weekly appreciation email','A short weekly thank-you note from My Digital Diary.','fa-envelope-open-text'],
                         'product_updates' => ['New feature emails','An email when we launch something new you can explore.','fa-rocket'],
                     ];
+                    if ($user->canReceiveClientPaymentAlerts()) {
+                        $notifyOptions['client_payment_alerts'] = ['Client payment alerts (admin)','An in-app alert and email every time a client payment is completed.','fa-sack-dollar'];
+                    }
                 @endphp
                 <div class="pm-card-bg shadow-sm border border-slate-100 rounded-xl p-6">
                     <h2 class="font-bold text-slate-900">Smart notification preferences</h2>

@@ -158,11 +158,23 @@ class ProfileController extends Controller
             'engagement_notification_preferences.*' => ['nullable','boolean'],
         ]);
 
-        $request->user()->update([
+        $user = $request->user();
+        $submitted = collect($data['engagement_notification_preferences'] ?? [])->map(fn ($v) => (bool) $v);
+
+        // Client payment alerts are an admin-only setting.
+        if (! $user->canReceiveClientPaymentAlerts()) {
+            $submitted = $submitted->except('client_payment_alerts');
+        }
+
+        $user->update([
             'ai_data_permissions' => array_values(array_unique($data['ai_data_permissions'] ?? [])),
             'onboarding_focuses' => array_values(array_unique($data['onboarding_focuses'] ?? [])),
             'onboarding_completed_at' => now(),
-            'engagement_notification_preferences' => collect($data['engagement_notification_preferences'] ?? [])->map(fn ($v) => (bool) $v)->all(),
+            // Merge, so keys this form doesn't show are kept as they were.
+            'engagement_notification_preferences' => array_replace(
+                is_array($user->engagement_notification_preferences) ? $user->engagement_notification_preferences : [],
+                $submitted->all()
+            ),
         ]);
 
         return back()->with('profile_status', 'personalisation-updated');

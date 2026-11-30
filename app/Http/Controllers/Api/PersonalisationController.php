@@ -20,6 +20,8 @@ class PersonalisationController extends Controller
             'onboarding_focuses' => $user->onboarding_focuses ?? [],
             'onboarding_completed' => ! is_null($user->onboarding_completed_at),
             'engagement_notification_preferences' => $user->engagementNotificationPreferences(),
+            // Lets the app show the admin-only "Client payment alerts" switch.
+            'client_payment_alerts_available' => $user->canReceiveClientPaymentAlerts(),
         ]);
     }
 
@@ -41,7 +43,16 @@ class PersonalisationController extends Controller
         if (!empty($data['complete_onboarding'])) $user->onboarding_completed_at = now();
         if (array_key_exists('engagement_notification_preferences', $data)) {
             $allowed = ['goal_progress','monthly_review','finance_insights','productivity_nudges','spiritual_insights','subscription_reminders','daily_affirmations','weekly_appreciation','product_updates'];
-            $user->engagement_notification_preferences = collect($data['engagement_notification_preferences'])->only($allowed)->map(fn ($v) => (bool) $v)->all();
+            if ($user->canReceiveClientPaymentAlerts()) {
+                $allowed[] = 'client_payment_alerts';
+            }
+            // Merge rather than replace, so a client that only knows some
+            // of the keys (e.g. an older app build) doesn't reset the rest.
+            $saved = is_array($user->engagement_notification_preferences) ? $user->engagement_notification_preferences : [];
+            $user->engagement_notification_preferences = array_replace(
+                $saved,
+                collect($data['engagement_notification_preferences'])->only($allowed)->map(fn ($v) => (bool) $v)->all()
+            );
         }
         $user->save();
 

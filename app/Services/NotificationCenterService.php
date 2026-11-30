@@ -95,6 +95,12 @@ class NotificationCenterService
             $route = route('subscription.show');
             $icon = 'fa-circle-check';
             $tone = 'emerald';
+        } elseif ($class === 'ClientPaymentReceivedNotification') {
+            $title = $title ?: 'Client payment received';
+            $message = $message ?: 'A client payment was completed.';
+            $route = RouteSafe::route('admin.payments.index', route('dashboard'));
+            $icon = 'fa-sack-dollar';
+            $tone = 'emerald';
         } elseif ($class === 'PaymentFailedNotification') {
             $title = $title ?: 'Payment needs attention';
             $message = $message ?: 'A payment attempt was not completed.';

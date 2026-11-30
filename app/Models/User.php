@@ -348,9 +348,20 @@ class User extends Authenticatable implements MustVerifyEmail
             'daily_affirmations' => true,
             'weekly_appreciation' => true,
             'product_updates' => true,
+            // Admin-only and opt-in: an alert for every completed client payment.
+            'client_payment_alerts' => false,
         ];
 
         return array_replace($defaults, is_array($this->engagement_notification_preferences) ? $this->engagement_notification_preferences : []);
+    }
+
+    /**
+     * Admins and super admins may opt in to an alert for every completed
+     * client payment (the client_payment_alerts preference).
+     */
+    public function canReceiveClientPaymentAlerts(): bool
+    {
+        return in_array($this->role, ['admin', 'super_admin'], true);
     }
 
     public function engagementNotificationEnabled(string $key): bool
