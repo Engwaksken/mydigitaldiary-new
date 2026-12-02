@@ -65,7 +65,7 @@ class MeetingsTableTest extends TestCase
             ->assertSee('title="Record meeting"', false);
     }
 
-    public function test_only_past_due_meetings_get_the_update_checkbox(): void
+    public function test_only_past_due_meetings_get_the_complete_checkbox(): void
     {
         $user = $this->subscriber();
         Meeting::create([
@@ -90,9 +90,9 @@ class MeetingsTableTest extends TestCase
 
         $html = $this->actingAs($user)->get(route('meetings.index'))->assertOk()->getContent();
 
-        $this->assertStringContainsString('aria-label="Update past meeting: Overdue review"', $html);
-        $this->assertStringNotContainsString('aria-label="Update past meeting: Future planning"', $html);
-        $this->assertStringNotContainsString('aria-label="Update past meeting: Finished retro"', $html);
+        $this->assertStringContainsString('aria-label="Mark past meeting completed: Overdue review"', $html);
+        $this->assertStringNotContainsString('aria-label="Mark past meeting completed: Future planning"', $html);
+        $this->assertStringNotContainsString('aria-label="Mark past meeting completed: Finished retro"', $html);
     }
 
     public function test_meetings_page_exposes_day_week_and_month_filters(): void

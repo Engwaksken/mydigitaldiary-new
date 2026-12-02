@@ -706,13 +706,17 @@
                         <td class="pm-dt-actions">
                             @if ($routeName === 'meetings' && $pmIsOwner && auth()->user()->hasActiveAccess() && $item->displayStatus() === 'missed')
                                 {{-- The meeting's date and time have passed but it is still
-                                     scheduled: ticking this opens Edit so the user can update it. --}}
-                                <label class="pm-dt-icon-btn cursor-pointer" title="Meeting time has passed: tick to update it">
-                                    <input type="checkbox"
-                                           onchange='if (this.checked) { this.checked = false; openCrudEditModal({{ json_encode(route($routeName . '.update', $item->id)) }}, {{ json_encode($rowValues) }}); }'
-                                           class="rounded border-amber-400 text-[var(--brand-1)] focus:ring-[var(--brand-2)]"
-                                           aria-label="Update past meeting: {{ $rowLabel }}">
-                                </label>
+                                     scheduled: ticking this marks it completed. --}}
+                                <form method="POST" action="{{ route('meetings.toggle', $item->id) }}" class="inline-flex">
+                                    @csrf
+                                    @method('PATCH')
+                                    <label class="pm-dt-icon-btn cursor-pointer" title="Meeting time has passed: tick to mark it completed">
+                                        <input type="checkbox"
+                                               onchange="if (this.checked) { this.disabled = true; this.form.submit(); }"
+                                               class="rounded border-amber-400 text-[var(--brand-1)] focus:ring-[var(--brand-2)]"
+                                               aria-label="Mark past meeting completed: {{ $rowLabel }}">
+                                    </label>
+                                </form>
                             @endif
                             @if ($routeName === 'meetings' && $pmIsOwner)
                                 <a href="{{ route('meetings.notes', $item->id) }}#record-meeting"
