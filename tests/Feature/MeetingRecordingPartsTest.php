@@ -173,7 +173,7 @@ class MeetingRecordingPartsTest extends TestCase
 
         $recording->refresh();
         $this->assertSame('failed', $recording->transcription_status);
-        $this->assertStringContainsString('part 2 (20:00–30:00)', $recording->transcription_error);
+        $this->assertStringContainsString('part 2 (20:00-30:00)', $recording->transcription_error);
         $this->assertSame('', $recording->transcript);
 
         $this->actingAs($user)->post(route('meeting-recordings.transcribe', $recording))->assertRedirect();
