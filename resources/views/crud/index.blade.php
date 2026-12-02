@@ -704,6 +704,16 @@
                             <td class="pm-dt-num">{!! $pmRenderCell($pmAmountField, $item, $rowValues) !!}</td>
                         @endif
                         <td class="pm-dt-actions">
+                            @if ($routeName === 'meetings' && $pmIsOwner && auth()->user()->hasActiveAccess() && $item->displayStatus() === 'missed')
+                                {{-- The meeting's date and time have passed but it is still
+                                     scheduled: ticking this opens Edit so the user can update it. --}}
+                                <label class="pm-dt-icon-btn cursor-pointer" title="Meeting time has passed: tick to update it">
+                                    <input type="checkbox"
+                                           onchange='if (this.checked) { this.checked = false; openCrudEditModal({{ json_encode(route($routeName . '.update', $item->id)) }}, {{ json_encode($rowValues) }}); }'
+                                           class="rounded border-amber-400 text-[var(--brand-1)] focus:ring-[var(--brand-2)]"
+                                           aria-label="Update past meeting: {{ $rowLabel }}">
+                                </label>
+                            @endif
                             @if ($routeName === 'meetings' && $pmIsOwner)
                                 <a href="{{ route('meetings.notes', $item->id) }}#record-meeting"
                                    class="pm-dt-icon-btn"
