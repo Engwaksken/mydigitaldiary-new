@@ -19,6 +19,10 @@
             <x-auth-field name="password_confirmation" label="Confirm Password" type="password" placeholder="Type it again" required autocomplete="new-password" />
         </div>
 
+        <div class="mt-4">
+            <x-auth-field name="referral_code" label="Invite code" type="text" placeholder="From a friend (optional)" :value="request('ref')" autocomplete="off" />
+        </div>
+
         {{-- Required, unticked by default this app stores health/financial/relationship data, so consent isn't assumed. --}}
         <div class="mt-4">
             <div class="flex items-start gap-2">

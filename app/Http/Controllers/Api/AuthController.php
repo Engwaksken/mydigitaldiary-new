@@ -42,6 +42,7 @@ class AuthController extends Controller
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:' . User::class],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
             'data_consent' => ['accepted'],
+            'referral_code' => ['nullable', 'string', 'max:16'],
         ], [
             'data_consent.accepted' => 'You must accept how your data is processed before creating an account.',
         ]);
@@ -55,6 +56,7 @@ class AuthController extends Controller
         ]);
 
         $user->createDefaultHydrationReminder();
+        app(\App\Services\ReferralService::class)->attach($user, $request->input('referral_code'));
 
         try {
             event(new \Illuminate\Auth\Events\Registered($user));

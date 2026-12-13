@@ -57,6 +57,8 @@
 
         @include('subscription.partials.exit-survey')
 
+        @include('subscription.partials.invite-friends')
+
         @if ($errors->has('payment'))
             <x-alert type="error" :message="$errors->first('payment')" :dismissible="false" :autoDismiss="false" />
         @endif

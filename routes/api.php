@@ -499,6 +499,10 @@ Route::middleware(['auth:sanctum', 'verified.api', 'free-plan.api'])->get(
     'organization/access-context',
     \App\Http\Controllers\Api\OrganizationAccessController::class
 );
+Route::middleware(['auth:sanctum', 'verified.api'])->get(
+    'referral',
+    [\App\Http\Controllers\ReferralController::class, 'show']
+)->name('api.referral.show');
 require __DIR__.'/team_chat_api.php';
 
 // Flutter parity routes.

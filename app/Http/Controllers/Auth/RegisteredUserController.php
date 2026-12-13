@@ -49,6 +49,12 @@ class RegisteredUserController extends Controller
 
         $user->createDefaultHydrationReminder();
 
+        // Opened through a friend's invite link (see ReferralController).
+        app(\App\Services\ReferralService::class)->attach(
+            $user,
+            $request->input('referral_code')
+        );
+
         // The account record above is already saved at this point. Sending
         // the verification email happens SYNCHRONOUSLY whenever
         // QUEUE_CONNECTION=sync (the recommended local/dev setting - see

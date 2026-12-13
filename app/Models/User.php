@@ -137,6 +137,22 @@ class User extends Authenticatable implements MustVerifyEmail
             }
         });
 
+        // Referral reward: the first time an invited user becomes a paying
+        // subscriber (any payment route ends in status "active"), they and
+        // their inviter both get a free month. Runs after the payment's
+        // transaction commits; ReferralService makes it once-only.
+        static::updated(function (User $user) {
+            if ($user->wasChanged('subscription_status') && $user->subscription_status === 'active') {
+                \Illuminate\Support\Facades\DB::afterCommit(function () use ($user): void {
+                    try {
+                        app(\App\Services\ReferralService::class)->rewardIfDue($user->fresh());
+                    } catch (\Throwable $e) {
+                        report($e);
+                    }
+                });
+            }
+        });
+
         static::deleting(function (User $user) {
             Meeting::preserveExternalClassificationForUser($user);
         });

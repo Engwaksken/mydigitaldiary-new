@@ -33,6 +33,8 @@ final class FreeTierAccess
         'feedback',
         'personal-email',
         'dashboard',
+        // Inviting friends earns free months, so it stays open.
+        'growth',
     ];
 
     /** Read-only routes that still start something paid, e.g. connecting a meeting platform. */

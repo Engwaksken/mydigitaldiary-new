@@ -96,7 +96,7 @@ class GrowthStrategyService
         return [
             'code' => $row->code,
             'url' => route('growth.invite', $row->code),
-            'share_text' => 'I’m using My Digital Diary to plan my day, manage my money and track my goals. Join me and build your own progress.',
+            'share_text' => 'I’m using My Digital Diary to plan my day, manage my money and track my goals. Join with my link and when you subscribe, we both get a free month.',
         ];
     }
 
