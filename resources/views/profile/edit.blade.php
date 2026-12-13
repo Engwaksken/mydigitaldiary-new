@@ -431,6 +431,7 @@
                         'weekly_appreciation' => ['Weekly appreciation email','A short weekly thank-you note from My Digital Diary.','fa-envelope-open-text'],
                         'product_updates' => ['New feature emails','An email when we launch something new you can explore.','fa-rocket'],
                     ];
+                    $notifyOptions['sms_reminders'] = ['Text me my reminders (SMS)','Premium. Your reminders also arrive as an SMS, handy if you miss phone notifications.','fa-comment-sms'];
                     if ($user->canReceiveClientPaymentAlerts()) {
                         $notifyOptions['client_payment_alerts'] = ['Client payment alerts (admin)','An in-app alert and email every time a client payment is completed.','fa-sack-dollar'];
                     }
@@ -446,6 +447,13 @@
                                 <span class="block text-sm font-semibold text-slate-700">{{ $label }}</span>
                             </label>
                         @endforeach
+                    </div>
+                    <div class="mt-4 max-w-sm">
+                        <label for="sms_phone" class="block text-sm font-semibold text-slate-700">Phone for SMS reminders</label>
+                        <input id="sms_phone" name="sms_phone" type="tel" value="{{ old('sms_phone', $user->smsPhone()) }}"
+                               placeholder="e.g. +256 700 000000 (optional)"
+                               class="mt-1 w-full rounded-xl border-slate-300 text-sm">
+                        @error('sms_phone')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
                     </div>
                 </div>
 

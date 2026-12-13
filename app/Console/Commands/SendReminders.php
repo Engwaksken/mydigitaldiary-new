@@ -7,6 +7,7 @@ use App\Notifications\ReminderFallbackMailNotification;
 use App\Notifications\ReminderNotification;
 use App\Services\FcmService;
 use App\Services\ReminderCopyService;
+use App\Services\SmsService;
 use Illuminate\Console\Command;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Carbon;
@@ -21,7 +22,7 @@ class SendReminders extends Command
 
     protected $description = 'Send all due reminders and reschedule recurring ones';
 
-    public function handle(FcmService $fcm, ReminderCopyService $reminderCopy): int
+    public function handle(FcmService $fcm, ReminderCopyService $reminderCopy, SmsService $sms): int
     {
         $now = Carbon::now();
 
@@ -159,6 +160,30 @@ class SendReminders extends Command
                         'error' => $e->getMessage(),
                     ]);
                     $this->warn("Push failed for reminder #{$reminder->id}: {$e->getMessage()}");
+                }
+            }
+
+            /*
+             * 2b) SMS - opt-in Premium extra for people who miss pushes.
+             * Independent like push: a provider failure never stops the rest.
+             */
+            $smsKey = "reminder-sms-sent:{$reminder->id}:{$occurrenceSuffix}";
+            if (! Cache::has($smsKey) && $user->wantsSmsReminders() && ($smsAvailable ??= $sms->activeProvider() !== null)) {
+                try {
+                    $sms->send(
+                        (string) $user->smsPhone(),
+                        \Illuminate\Support\Str::limit(trim($deliveryReminder->title.': '.strip_tags((string) $deliveryReminder->message), ' :'), 300)
+                    );
+                    Cache::put($smsKey, true, now()->addDays(2));
+                    $this->line("SMS sent for reminder #{$reminder->id}.");
+                } catch (Throwable $e) {
+                    Log::warning('Reminder SMS failed.', [
+                        'reminder_id' => $reminder->id,
+                        'user_id' => $user->id,
+                        'exception' => get_class($e),
+                        'error' => $e->getMessage(),
+                    ]);
+                    $this->warn("SMS failed for reminder #{$reminder->id}: {$e->getMessage()}");
                 }
             }
 

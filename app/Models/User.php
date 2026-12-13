@@ -350,6 +350,8 @@ class User extends Authenticatable implements MustVerifyEmail
             'product_updates' => true,
             // Admin-only and opt-in: an alert for every completed client payment.
             'client_payment_alerts' => false,
+            // Opt-in and Premium: reminders also sent as SMS (each text costs money).
+            'sms_reminders' => false,
         ];
 
         return array_replace($defaults, is_array($this->engagement_notification_preferences) ? $this->engagement_notification_preferences : []);
@@ -362,6 +364,27 @@ class User extends Authenticatable implements MustVerifyEmail
     public function canReceiveClientPaymentAlerts(): bool
     {
         return in_array($this->role, ['admin', 'super_admin'], true);
+    }
+
+    /** Where SMS reminders go: the profile phone, else the payment phone. */
+    public function smsPhone(): ?string
+    {
+        foreach (['phone_number', 'auto_renew_phone'] as $field) {
+            $phone = trim((string) ($this->getAttribute($field) ?? ''));
+            if ($phone !== '') {
+                return $phone;
+            }
+        }
+
+        return null;
+    }
+
+    /** SMS reminders: switched on, Premium (trial or paid) and a phone to text. */
+    public function wantsSmsReminders(): bool
+    {
+        return $this->engagementNotificationEnabled('sms_reminders')
+            && $this->hasActiveAccess()
+            && $this->smsPhone() !== null;
     }
 
     public function engagementNotificationEnabled(string $key): bool

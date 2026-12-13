@@ -156,9 +156,16 @@ class ProfileController extends Controller
             'onboarding_focuses.*' => ['string', Rule::in($allowedFocus)],
             'engagement_notification_preferences' => ['nullable','array'],
             'engagement_notification_preferences.*' => ['nullable','boolean'],
+            'sms_phone' => ['nullable', 'string', 'regex:/^\+?[0-9 ]{7,20}$/'],
+        ], [
+            'sms_phone.regex' => 'Enter a phone number with country code, e.g. +256 700 000000.',
         ]);
 
         $user = $request->user();
+
+        if ($request->has('sms_phone')) {
+            $user->forceFill(['phone_number' => filled($data['sms_phone'] ?? null) ? trim($data['sms_phone']) : null]);
+        }
         $submitted = collect($data['engagement_notification_preferences'] ?? [])->map(fn ($v) => (bool) $v);
 
         // Client payment alerts are an admin-only setting.
