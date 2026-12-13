@@ -237,6 +237,11 @@ Route::middleware([
             [AdminStatisticsController::class, 'index']
         )->name('statistics');
 
+        Route::get(
+            'trial-conversion',
+            \App\Http\Controllers\Admin\AdminTrialConversionController::class
+        )->name('trial-conversion');
+
         /*
         |--------------------------------------------------------------------------
         | General Settings

@@ -80,13 +80,13 @@
     @elseif (auth()->user()->onTrial())
         <x-alert type="warning" :dismissible="false" :autoDismiss="false">
             {{ auth()->user()->trialDaysLeft() }} day(s) left in your free trial.
-            <a href="{{ route('subscription.show') }}" class="underline font-medium">Subscribe</a> to keep uninterrupted access.
+            <a href="{{ route('subscription.show') }}" class="underline font-medium">Subscribe</a> to keep every feature. Reminders, your planner and notes stay free either way.
         </x-alert>
     @elseif (auth()->user()->subscription_status !== 'active' && ! auth()->user()->isAdmin())
-        <x-alert type="error" :dismissible="false" :autoDismiss="false">
-            Your subscription has expired. Please
-            <a href="{{ route('subscription.show') }}" class="underline font-medium">renew your subscription</a>
-            to continue using premium features.
+        <x-alert type="warning" :dismissible="false" :autoDismiss="false">
+            You are on the free plan: view everything you saved, and keep using reminders, your daily planner and notes.
+            <a href="{{ route('subscription.show') }}" class="underline font-medium">Subscribe</a>
+            to unlock everything else.
         </x-alert>
     @endif
 @endauth

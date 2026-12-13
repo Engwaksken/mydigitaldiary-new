@@ -66,7 +66,8 @@ final class SubscriptionReminderService
                     $user->notify(
                         new SubscriptionTrialReminderNotification(
                             $daysRemaining,
-                            $this->planName($user)
+                            $this->planName($user),
+                            app(UserUsageSummary::class)->sentence($user)
                         )
                     );
 

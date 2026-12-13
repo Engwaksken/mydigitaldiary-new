@@ -105,6 +105,7 @@
                 ['route' => 'admin.users.index', 'pattern' => 'admin.users.*', 'icon' => 'fa-solid fa-users', 'label' => 'Users'],
                 ['route' => 'admin.login-activities.index', 'pattern' => 'admin.login-activities.*', 'icon' => 'fa-solid fa-shield-halved', 'label' => 'Login Activities'],
                 ['route' => 'admin.statistics', 'pattern' => 'admin.statistics', 'icon' => 'fa-solid fa-chart-line', 'label' => 'Statistics'],
+                ['route' => 'admin.trial-conversion', 'pattern' => 'admin.trial-conversion', 'icon' => 'fa-solid fa-filter', 'label' => 'Trial Conversion'],
                 ['route' => 'admin.settings.edit', 'pattern' => 'admin.settings.*', 'icon' => 'fa-solid fa-gear', 'label' => 'Settings'],
                 ['route' => 'admin.payment-gateways.index', 'pattern' => 'admin.payment-gateways.*', 'icon' => 'fa-solid fa-credit-card', 'label' => 'Payment Gateways'],
                 ['route' => 'admin.payments.index', 'pattern' => 'admin.payments.*', 'icon' => 'fa-solid fa-money-check-dollar', 'label' => 'Payments'],

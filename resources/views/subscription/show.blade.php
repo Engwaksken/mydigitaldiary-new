@@ -55,6 +55,8 @@
             <x-alert type="success" :message="session('success')" />
         @endif
 
+        @include('subscription.partials.exit-survey')
+
         @if ($errors->has('payment'))
             <x-alert type="error" :message="$errors->first('payment')" :dismissible="false" :autoDismiss="false" />
         @endif

@@ -40,7 +40,7 @@ class SendEndOfDayDigest extends Command
 
     private function handleUser(User $user, FcmService $fcm, DailyReminderService $reminders): void
     {
-        if (! $user->hasActiveAccess()) return;
+        if ($user->isSuspended()) return; // free plan keeps the evening digest
         $date = $reminders->dueDate($user, 'evening');
         if (! $date) return;
 

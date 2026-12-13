@@ -60,7 +60,9 @@ class SendDailyTopTasksDigest extends Command
 
     private function handleUser(User $user, FcmService $fcm, DailyReminderService $reminders, OnThisDayService $memories): void
     {
-        if (! $user->hasActiveAccess()) {
+        // Part of the free plan: the morning plan keeps arriving after the
+        // trial ends. Only suspended accounts are skipped.
+        if ($user->isSuspended()) {
             return;
         }
 

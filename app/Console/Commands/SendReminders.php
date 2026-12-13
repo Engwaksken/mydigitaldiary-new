@@ -56,11 +56,12 @@ class SendReminders extends Command
                 continue;
             }
 
-            // The product intentionally disables reminder delivery after a
-            // subscription/trial expires. Move recurring reminders forward so
-            // they do not build up hundreds of missed occurrences while access
-            // is inactive.
-            if (! $user->hasActiveAccess()) {
+            // Reminders are part of the free plan, so they keep firing after a
+            // trial or subscription ends - a schedule that silently stops is
+            // the fastest way to lose someone. Only suspended accounts are
+            // skipped; recurring ones move forward so they do not build up
+            // hundreds of missed occurrences.
+            if ($user->isSuspended()) {
                 $reminder->scheduleNext();
                 continue;
             }

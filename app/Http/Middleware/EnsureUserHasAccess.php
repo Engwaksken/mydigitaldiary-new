@@ -2,19 +2,19 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\FreeTierAccess;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Gates the app behind an active trial or paid subscription. A user
- * whose trial/subscription has expired can still log in and reach a
- * small set of essential pages (dashboard, their own profile, billing,
- * privacy, help) - everything else, including every tracking module
- * (Finance, Health & Wellness, Work & Projects, Personal Life,
- * Productivity & AI), is blocked entirely and redirected straight to
- * the subscription page with a clear message, rather than a confusing
- * bounce back to wherever they came from.
+ * whose trial/subscription has expired drops to the free plan (see
+ * FreeTierAccess): they can view everything and keep using the daily
+ * core. Anything else is redirected to the subscription page with a
+ * clear message, rather than a confusing bounce back to wherever they
+ * came from. Essential pages (profile, billing, privacy, help) stay
+ * reachable for everyone.
  */
 class EnsureUserHasAccess
 {
@@ -53,12 +53,20 @@ class EnsureUserHasAccess
             return $next($request);
         }
 
-        return $this->deny($request);
+        $freeTier = app(FreeTierAccess::class);
+
+        if ($freeTier->isOnFreePlan($user) && $freeTier->allows($request)) {
+            return $next($request);
+        }
+
+        return $this->deny($request, $freeTier->isOnFreePlan($user));
     }
 
-    private function deny(Request $request): Response
+    private function deny(Request $request, bool $onFreePlan): Response
     {
-        $message = 'Your trial or subscription has ended. Subscribe to continue using this feature.';
+        $message = $onFreePlan
+            ? FreeTierAccess::DENIED_MESSAGE
+            : 'Your trial or subscription has ended. Subscribe to continue using this feature.';
 
         if ($request->expectsJson()) {
             return response()->json(['message' => $message], 402);

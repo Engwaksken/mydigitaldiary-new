@@ -217,6 +217,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('subscription.beneficiary');
     Route::post('/subscription/subscribe', [SubscriptionController::class, 'subscribe'])->middleware(\App\Http\Middleware\OrganizationMemberBillingContext::class)
         ->name('subscription.subscribe');
+    Route::post('/subscription/exit-survey', [\App\Http\Controllers\SubscriptionExitSurveyController::class, 'store'])
+        ->middleware('throttle:5,1')
+        ->name('subscription.exit-survey');
     Route::post('/subscription/cancel', [SubscriptionController::class, 'cancel'])->middleware(\App\Http\Middleware\OrganizationMemberBillingContext::class)
         ->name('subscription.cancel');
     Route::put('/subscription/auto-renew', [SubscriptionController::class, 'updateAutoRenew'])

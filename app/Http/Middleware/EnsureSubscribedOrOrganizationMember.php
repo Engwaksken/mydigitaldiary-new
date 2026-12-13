@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Services\FreeTierAccess;
 use App\Services\OrganizationAccessService;
 use Closure;
 use Illuminate\Http\JsonResponse;
@@ -13,7 +14,8 @@ use Symfony\Component\HttpFoundation\Response;
 final class EnsureSubscribedOrOrganizationMember
 {
     public function __construct(
-        private readonly OrganizationAccessService $access
+        private readonly OrganizationAccessService $access,
+        private readonly FreeTierAccess $freeTier
     ) {}
 
     public function handle(
@@ -34,9 +36,17 @@ final class EnsureSubscribedOrOrganizationMember
         $this->access->syncUserHierarchy($user);
 
         if (! $this->access->hasEffectiveAccess($user)) {
-            $message = $this->access->isManagedMember($user)
-                ? 'Your workspace owner’s subscription is not currently active. Please contact the workspace owner.'
-                : 'An active subscription is required to continue.';
+            // Expired individual users drop to the free plan: they can
+            // still see all their data and use the daily core.
+            if ($this->freeTier->isOnFreePlan($user) && $this->freeTier->allows($request)) {
+                return $next($request);
+            }
+
+            $message = match (true) {
+                $this->access->isManagedMember($user) => 'Your workspace owner’s subscription is not currently active. Please contact the workspace owner.',
+                $this->freeTier->isOnFreePlan($user) => FreeTierAccess::DENIED_MESSAGE,
+                default => 'An active subscription is required to continue.',
+            };
 
             if (
                 $request->expectsJson()

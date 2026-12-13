@@ -54,7 +54,7 @@ final class SendExpiredUserWeeklyReminder extends Command
                     continue;
                 }
 
-                $user->notify(new SubscriptionExpiredWeeklyReminderNotification());
+                $user->notify(new SubscriptionExpiredWeeklyReminderNotification(app(\App\Services\UserUsageSummary::class)->sentence($user)));
                 $sent++;
             }
         });

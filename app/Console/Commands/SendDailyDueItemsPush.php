@@ -33,7 +33,7 @@ class SendDailyDueItemsPush extends Command
         $users = User::has('deviceTokens')->get();
 
         foreach ($users as $user) {
-            if (! $user->hasActiveAccess()) { continue; }
+            if ($user->isSuspended()) { continue; } // free plan keeps due-item pushes
             // People with the morning "Plan your day" reminder on already get
             // today's due count in that push (digest:daily-top-tasks); a
             // second morning notification would just be noise.

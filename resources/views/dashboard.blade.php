@@ -132,7 +132,7 @@
             @if (($expiryNotification->data['days_remaining'] ?? 0) > 0)
                 Your subscription expires in {{ $expiryNotification->data['days_remaining'] }} day(s).
             @else
-                Your subscription has expired. Renew to continue adding and editing information.
+                Your subscription has ended and you are on the free plan. Reminders, your daily planner and notes still work; subscribe to unlock everything else.
             @endif
         </p>
         <div class="flex justify-end gap-3">
@@ -588,6 +588,8 @@
 </style>
 
 <div class="td" id="md-today">
+
+    @include('dashboard.partials.getting-started')
 
     {{-- 1. Hero: greeting, today's progress ring, streak, day rhythm --}}
     <section class="td-hero td-section" id="daily-rhythm-section">

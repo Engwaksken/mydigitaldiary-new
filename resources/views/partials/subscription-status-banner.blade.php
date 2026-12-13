@@ -81,7 +81,7 @@
                    class="underline font-semibold">
                     Renew now
                 </a>
-                <span>to keep uninterrupted access.</span>
+                <span>to keep every feature. Reminders, your planner and notes stay free either way.</span>
             </div>
         @endif
 
@@ -97,19 +97,19 @@
                class="underline font-medium">
                 Subscribe
             </a>
-            <span>to keep uninterrupted access.</span>
+            <span>to keep every feature. Reminders, your planner and notes stay free either way.</span>
         </div>
 
     @elseif (! $subscriptionUser->isAdmin())
         <div role="alert"
-             class="bg-rose-100 text-rose-800 text-sm text-center py-2 px-3 flex flex-wrap items-center justify-center gap-2">
-            <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
-            <span>Your subscription has expired or is inactive.</span>
+             class="bg-amber-100 text-amber-800 text-sm text-center py-2 px-3 flex flex-wrap items-center justify-center gap-2">
+            <i class="fa-solid fa-unlock-keyhole" aria-hidden="true"></i>
+            <span>You are on the free plan: view everything you saved, and keep using reminders, your daily planner and notes.</span>
             <a href="{{ route('subscription.show') }}"
                class="underline font-medium">
-                Renew your subscription
+                Subscribe
             </a>
-            <span>to continue using premium features.</span>
+            <span>to unlock everything else.</span>
         </div>
     @endif
 @endauth
