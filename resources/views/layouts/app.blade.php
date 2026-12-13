@@ -795,6 +795,8 @@ document.addEventListener('DOMContentLoaded', function () {
 {{-- 12-hour time controls --}}
 <script src="{{ asset('js/time-12h.js') }}" defer></script>
 <script src="{{ asset('js/data-table.js') }}?v={{ filemtime(public_path('js/data-table.js')) }}" defer></script>
+{{-- Filter forms apply themselves (no Filter button) --}}
+<script src="{{ asset('js/auto-filter.js') }}?v={{ @filemtime(public_path('js/auto-filter.js')) }}" defer></script>
 @stack('scripts')
 
 {{-- Modal viewport sync runtime --}}
