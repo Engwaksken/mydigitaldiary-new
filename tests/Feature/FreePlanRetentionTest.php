@@ -178,6 +178,23 @@ class FreePlanRetentionTest extends TestCase
             ->assertSee('Set your first reminder');
     }
 
+    public function test_new_user_is_sent_to_getting_started_once_per_session(): void
+    {
+        $user = User::factory()->needsOnboarding()->create();
+
+        $this->actingAs($user)->get(route('dashboard'))->assertRedirect(route('onboarding.show'));
+        $this->actingAs($user)->get(route('dashboard'))->assertOk();
+    }
+
+    public function test_older_or_onboarded_users_are_not_sent_to_getting_started(): void
+    {
+        $old = User::factory()->needsOnboarding()->create(['created_at' => now()->subDays(20)]);
+        $done = User::factory()->create();
+
+        $this->actingAs($old)->get(route('dashboard'))->assertOk();
+        $this->actingAs($done)->get(route('dashboard'))->assertOk();
+    }
+
     public function test_admin_trial_conversion_report_groups_users_by_usage(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);

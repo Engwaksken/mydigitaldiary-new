@@ -42,6 +42,22 @@ class DashboardController extends Controller
             session()->forget('pending_org_invite_token');
         }
 
+        // New accounts start at "Getting started" to pick what they want
+        // help with, once per session and only in their first two weeks,
+        // so nobody who skipped it is sent back on every visit.
+        $user = $request->user();
+        if (
+            ! $user->isAdmin()
+            && $user->onboarding_completed_at === null
+            && $user->created_at?->greaterThan(now()->subDays(14))
+            && ! $request->session()->has('onboarding_prompted')
+            && \Illuminate\Support\Facades\Route::has('onboarding.show')
+        ) {
+            $request->session()->put('onboarding_prompted', true);
+
+            return redirect()->route('onboarding.show');
+        }
+
         $userId = $request->user()->id;
         $startOfMonth = Carbon::now()->startOfMonth();
         $endOfMonth = Carbon::now()->endOfMonth();
