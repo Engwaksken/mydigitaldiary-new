@@ -299,6 +299,12 @@ class User extends Authenticatable implements MustVerifyEmail
      * ownership of that address. Called after a successful OTP check on the
      * web and mobile login flows.
      */
+    /** The branded "Verify your email" message instead of Laravel's plain default. */
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new \App\Notifications\RegistrationVerificationNotification());
+    }
+
     public function markEmailVerifiedByOtp(): void
     {
         if (! $this->hasVerifiedEmail() && $this->markEmailAsVerified()) {

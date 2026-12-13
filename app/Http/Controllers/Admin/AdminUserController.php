@@ -928,11 +928,46 @@ class AdminUserController extends Controller
             return back()->withErrors(['bulk' => 'No users match these filters.']);
         }
 
+        if (in_array($data['action'], BulkUserRequest::VERIFICATION_ACTIONS, true)) {
+            return $this->bulkVerification($data['action'], $ids);
+        }
+
         $token = AdminUserSelection::store($ids, $filter->description());
 
         return $data['action'] === 'appreciation'
             ? redirect()->route('admin.users.appreciation.preview', ['selection' => $token])
             : redirect()->route('admin.announcements.create', ['selection' => $token]);
+    }
+
+    /**
+     * Resend the verification link to, or confirm the email of, the given
+     * users. Already-verified accounts are skipped and counted.
+     *
+     * @param  list<int>  $ids
+     */
+    private function bulkVerification(string $action, array $ids): RedirectResponse
+    {
+        $verification = app(\App\Services\EmailVerificationService::class);
+        $done = 0;
+        $skipped = 0;
+
+        User::query()->whereIn('id', $ids)->orderBy('id')->each(function (User $user) use ($action, $verification, &$done, &$skipped): void {
+            $ok = $action === 'mark_verified'
+                ? $verification->markVerified($user)
+                : $verification->resend($user);
+
+            $ok ? $done++ : $skipped++;
+        });
+
+        $message = $action === 'mark_verified'
+            ? "{$done} email address".($done === 1 ? '' : 'es').' marked as verified; their free trial starts now.'
+            : "{$done} verification email".($done === 1 ? '' : 's').' sent.';
+
+        if ($skipped > 0) {
+            $message .= " {$skipped} skipped (already verified".($action === 'resend_verification' ? ' or the email could not be sent' : '').').';
+        }
+
+        return back()->with('success', $message);
     }
 
     public function bulk(BulkUserRequest $request): RedirectResponse
@@ -998,6 +1033,10 @@ class AdminUserController extends Controller
                 422,
                 'Type DELETE to confirm bulk deletion.'
             );
+        }
+
+        if (in_array($data['action'], BulkUserRequest::VERIFICATION_ACTIONS, true)) {
+            return $this->bulkVerification($data['action'], $ids->all());
         }
 
         if ($data['action'] === 'appreciation') {

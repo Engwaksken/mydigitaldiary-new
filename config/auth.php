@@ -111,6 +111,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Email Verification Link Lifetime
+    |--------------------------------------------------------------------------
+    |
+    | Minutes a "verify your email" link stays valid. People often open the
+    | email the next day, so three days instead of Laravel's 60 minutes.
+    |
+    */
+
+    'verification' => [
+        'expire' => (int) env('AUTH_VERIFICATION_EXPIRE', 4320),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | App Store Review Account
     |--------------------------------------------------------------------------
     |

@@ -692,6 +692,8 @@
                     <option value="reactivate" data-ids-only>Reactivate Users</option>
                     <option value="appreciation">Send Appreciation Email</option>
                     <option value="announcement">Send Announcement</option>
+                    <option value="resend_verification">Resend Verification Email</option>
+                    <option value="mark_verified">Mark Email as Verified</option>
                     <option value="delete" data-ids-only>Delete Users</option>
                 </select>
             </div>

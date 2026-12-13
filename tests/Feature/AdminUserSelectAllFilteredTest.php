@@ -176,7 +176,7 @@ class AdminUserSelectAllFilteredTest extends TestCase
                 'role' => 'admin',
                 'subscription_status' => 'expired',
                 'confirmation' => 'DELETE',
-            ])->assertSessionHasErrors(['scope' => '"Select all users matching these filters" only works for Send Appreciation Email and Send Announcement. For this action, tick the users individually on the page.']);
+            ])->assertSessionHasErrors(['scope' => '"Select all users matching these filters" only works for Send Appreciation Email, Send Announcement and the email-verification actions. For this action, tick the users individually on the page.']);
         }
 
         $this->assertSame($before, User::count());

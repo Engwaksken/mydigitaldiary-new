@@ -106,6 +106,12 @@ Schedule::command('push:daily-due-items')
 |   reminders.
 |
 */
+// Fresh verification link 1, 3 and 7 days after sign-up for people who
+// never confirmed their email.
+Schedule::command('verification:send-reminders')
+    ->dailyAt('10:00')
+    ->withoutOverlapping();
+
 Schedule::command('subscriptions:send-expiry-reminders')
     ->dailyAt('08:00')
     ->withoutOverlapping(10);

@@ -20,7 +20,10 @@ class BulkUserRequest extends UpdateUserSubscriptionRequest
     public const SCOPE_FILTERED = 'filtered';
 
     /** Actions that accept scope=filtered. */
-    public const FILTERED_ACTIONS = ['appreciation', 'announcement'];
+    public const FILTERED_ACTIONS = ['appreciation', 'announcement', 'resend_verification', 'mark_verified'];
+
+    /** Email-verification helpers, applied directly (no extra form). */
+    public const VERIFICATION_ACTIONS = ['resend_verification', 'mark_verified'];
 
     public function rules(): array
     {
@@ -33,7 +36,7 @@ class BulkUserRequest extends UpdateUserSubscriptionRequest
             'filter.subscription_status' => ['nullable', 'string', 'max:30'],
             'filter.verification' => ['nullable', Rule::in(['verified', 'unverified'])],
             'filter.appreciation' => ['nullable', Rule::in(['sent_this_week', 'not_sent_this_week'])],
-            'action' => ['required', Rule::in(['role', 'subscription', 'suspend', 'reactivate', 'delete', 'appreciation', 'announcement'])],
+            'action' => ['required', Rule::in(['role', 'subscription', 'suspend', 'reactivate', 'delete', 'appreciation', 'announcement', 'resend_verification', 'mark_verified'])],
             'role' => ['nullable', Rule::in(array_keys(AdminUserController::availableRoles()))],
             'subscription_status' => ['nullable', Rule::in(['active', 'trial', 'inactive', 'expired', 'suspended', 'cancelled'])],
             'reason' => ['nullable', 'string', 'max:1000'],
@@ -51,7 +54,7 @@ class BulkUserRequest extends UpdateUserSubscriptionRequest
         $validator->after(function ($validator): void {
             if ($this->isFiltered() && ! in_array($this->input('action'), self::FILTERED_ACTIONS, true)) {
                 $validator->errors()->add('scope',
-                    '"Select all users matching these filters" only works for Send Appreciation Email and Send Announcement. '
+                    '"Select all users matching these filters" only works for Send Appreciation Email, Send Announcement and the email-verification actions. '
                     .'For this action, tick the users individually on the page.');
 
                 return;

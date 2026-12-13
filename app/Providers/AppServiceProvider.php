@@ -153,6 +153,23 @@ class AppServiceProvider extends ServiceProvider
 
         /*
         |------------------------------------------------------------------
+        | The free trial starts when the email is confirmed
+        |------------------------------------------------------------------
+        | Nothing is usable before verification, so the trial counts from
+        | then (see EmailVerificationService::startTrialOnVerification).
+        */
+        Event::listen(\Illuminate\Auth\Events\Verified::class, function (\Illuminate\Auth\Events\Verified $event): void {
+            try {
+                if ($event->user instanceof \App\Models\User) {
+                    app(\App\Services\EmailVerificationService::class)->startTrialOnVerification($event->user);
+                }
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        });
+
+        /*
+        |------------------------------------------------------------------
         | Browser push follows the signed-in person
         |------------------------------------------------------------------
         | A diary's morning reminder names today's tasks. When someone signs
