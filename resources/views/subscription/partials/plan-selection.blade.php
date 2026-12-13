@@ -20,10 +20,15 @@
             @if (!empty($settings->supported_currencies))
                 <div class="flex items-center gap-2">
                     <label for="pm-currency-select" class="text-xs text-slate-500">Show prices in</label>
-                    <select id="pm-currency-select" onchange="pmConvertPlanPrices(this.value)" class="pm-input text-sm py-1.5">
+                    @php
+                        // Start in the viewer's own currency (e.g. UGX) when it is offered.
+                        $pmViewerCurrency = strtoupper((string) (auth()->user()?->preferred_currency_code ?? ''));
+                    @endphp
+                    <select id="pm-currency-select" onchange="pmConvertPlanPrices(this.value)" class="pm-input text-sm py-1.5"
+                            data-initial-currency="{{ $pmViewerCurrency !== '' && $pmViewerCurrency !== strtoupper($settings->default_currency_code) && collect($settings->supported_currencies)->contains('code', $pmViewerCurrency) ? $pmViewerCurrency : '' }}">
                         <option value="{{ $settings->default_currency_code }}">{{ $settings->default_currency_code }} ({{ $settings->default_currency_symbol }})</option>
                         @foreach ($settings->supported_currencies as $currency)
-                            <option value="{{ $currency['code'] }}" data-rate="{{ $currency['rate'] }}" data-symbol="{{ $currency['symbol'] }}">
+                            <option value="{{ $currency['code'] }}" data-rate="{{ $currency['rate'] }}" data-symbol="{{ $currency['symbol'] }}" @selected($currency['code'] === $pmViewerCurrency)>
                                 {{ $currency['code'] }} ({{ $currency['symbol'] }})
                             </option>
                         @endforeach

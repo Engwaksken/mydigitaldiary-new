@@ -11,9 +11,9 @@
     </div>
 
     @php
-        $isLifetime = old('pricing_type', $plan->exists && is_null($plan->duration_months) ? 'lifetime' : null);
+        $isLifetime = old('pricing_type', $plan->exists && $plan->isLifetime() ? 'lifetime' : null);
         $pricingType = old('pricing_type', $plan->exists
-            ? (is_null($plan->duration_months) ? 'lifetime' : (! is_null($plan->flat_price) ? 'flat' : 'discount'))
+            ? ($plan->durationDays() ? 'weekly' : (is_null($plan->duration_months) ? 'lifetime' : (! is_null($plan->flat_price) ? 'flat' : 'discount')))
             : 'discount');
         $category = old('category', $plan->category ?? 'individual');
         $individualTier = old('individual_tier', $plan->individual_tier ?? 'starter');
@@ -99,6 +99,7 @@
                 <select id="pricing_type" name="pricing_type" onchange="pmTogglePricingFields(this.value)" class="pm-input">
                     <option value="discount" @selected($pricingType === 'discount')>Discount off base monthly price</option>
                     <option value="flat" @selected($pricingType === 'flat')>Flat price, recurring (e.g. a fixed monthly member bundle)</option>
+                    <option value="weekly" @selected($pricingType === 'weekly')>Flat price, weekly (renews every 7 days)</option>
                     <option value="lifetime" @selected($pricingType === 'lifetime')>Flat price, lifetime (never expires)</option>
                 </select>
             </div>
@@ -282,7 +283,7 @@
         function pmTogglePricingFields(type) {
             document.getElementById('fields-discount').style.display = type === 'discount' ? 'block' : 'none';
             document.getElementById('fields-flat-duration').style.display = type === 'flat' ? 'block' : 'none';
-            document.getElementById('fields-flat-price').style.display = (type === 'flat' || type === 'lifetime') ? 'block' : 'none';
+            document.getElementById('fields-flat-price').style.display = (type === 'flat' || type === 'weekly' || type === 'lifetime') ? 'block' : 'none';
 
             // Hidden fields still submit their value - only the field for
             // the ACTIVE pricing type should carry a real number, so the

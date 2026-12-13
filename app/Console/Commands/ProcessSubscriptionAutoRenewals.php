@@ -187,7 +187,7 @@ class ProcessSubscriptionAutoRenewals extends Command
         User $user
     ): \App\Models\Invoice {
         $periodStart = now();
-        $periodEnd = $periodStart->copy()->addMonths($plan->duration_months);
+        $periodEnd = $plan->termEnd($periodStart);
 
         $invoice = \App\Models\Invoice::create([
             'invoice_number' => \App\Models\Invoice::generateInvoiceNumber(),

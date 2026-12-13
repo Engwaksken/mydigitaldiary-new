@@ -383,7 +383,7 @@ class SubscriptionController extends Controller
             ? $user->subscription_expires_at
             : now();
 
-        return $base->copy()->addMonths($plan->duration_months);
+        return $plan->termEnd($base);
     }
 
     /**
@@ -398,7 +398,7 @@ class SubscriptionController extends Controller
         $periodStart = ($user->subscription_expires_at && $user->subscription_expires_at->isFuture())
             ? $user->subscription_expires_at->copy()
             : now();
-        $periodEnd = $plan->isLifetime() ? null : $periodStart->copy()->addMonths($plan->duration_months);
+        $periodEnd = $plan->termEnd($periodStart);
 
         $invoice = Invoice::create([
             'invoice_number' => Invoice::generateInvoiceNumber(),

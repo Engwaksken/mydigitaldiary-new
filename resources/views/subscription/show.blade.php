@@ -1781,6 +1781,14 @@
             });
         }
 
+        // Show prices in the viewer's own currency from the start.
+        document.addEventListener('DOMContentLoaded', function () {
+            var select = document.getElementById('pm-currency-select');
+            if (select && select.dataset.initialCurrency) {
+                pmConvertPlanPrices(select.dataset.initialCurrency);
+            }
+        });
+
         function pmSelectPlan(planId, price, planName, periodLabel, cardEl) {
             document.querySelectorAll('.pm-plan-id-input').forEach(function (input) {
                 input.value = planId;

@@ -374,6 +374,11 @@ class SubscriptionPaymentActivationService
                 ->where('id', $planId)
                 ->first();
 
+            // Day-based term (7 = weekly).
+            if ($plan && (int) ($plan->duration_days ?? 0) > 0) {
+                return $base->copy()->addDays((int) $plan->duration_days)->endOfDay();
+            }
+
             if ($plan) {
                 foreach ([
                     'duration_months',

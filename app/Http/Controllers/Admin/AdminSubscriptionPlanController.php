@@ -107,6 +107,10 @@ class AdminSubscriptionPlanController extends Controller
 
     private function pricingTypeFor(SubscriptionPlan $plan): string
     {
+        if ($plan->durationDays()) {
+            return 'weekly';
+        }
+
         if (is_null($plan->duration_months)) {
             return 'lifetime';
         }
@@ -138,7 +142,7 @@ class AdminSubscriptionPlanController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'category' => ['required', 'in:individual,family_team,organization'],
             'individual_tier' => ['nullable', 'required_if:category,individual', 'in:starter,gold,premium,custom'],
-            'pricing_type' => ['required', 'in:discount,flat,lifetime'],
+            'pricing_type' => ['required', 'in:discount,flat,weekly,lifetime'],
             'duration_months' => ['nullable', 'integer', 'min:1', 'max:120'],
             'duration_months_flat' => ['nullable', 'integer', 'min:1', 'max:120'],
             'discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
@@ -169,7 +173,7 @@ class AdminSubscriptionPlanController extends Controller
                 0,
                 $data['flat_price'] ?? $existingPlan?->flat_price ?? 0,
             ],
-            'lifetime' => [
+            'weekly', 'lifetime' => [
                 null,
                 0,
                 $data['flat_price'] ?? $existingPlan?->flat_price ?? 0,
@@ -184,6 +188,7 @@ class AdminSubscriptionPlanController extends Controller
                 ? ($data['individual_tier'] ?? $existingPlan?->individual_tier ?? 'starter')
                 : null,
             'duration_months' => $durationMonths,
+            'duration_days' => $data['pricing_type'] === 'weekly' ? 7 : null,
             'discount_percent' => $discountPercent,
             'flat_price' => $flatPrice,
             'included_seats' => $data['category'] === 'individual'

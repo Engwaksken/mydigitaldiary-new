@@ -599,8 +599,9 @@ class AdminUserController extends Controller
                         : (Schema::hasColumn('subscription_plans', 'is_lifetime')
                             ? (bool) $plan->getAttribute('is_lifetime') : false);
                     if (! $isLifetime) {
-                        $expiresAt = $startedAt->copy()
-                            ->addMonths(max(1, (int) ($plan->duration_months ?? 1)))
+                        $expiresAt = (method_exists($plan, 'termEnd') && $plan->termEnd($startedAt)
+                            ? $plan->termEnd($startedAt)
+                            : $startedAt->copy()->addMonths(max(1, (int) ($plan->duration_months ?? 1))))
                             ->endOfDay();
                     }
                 }

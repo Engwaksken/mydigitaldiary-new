@@ -9,7 +9,7 @@
     };
 @endphp
 <button type="button"
-        onclick="pmSelectPlan({{ $plan->id }}, {{ $price }}, {{ json_encode($plan->name) }}, {{ json_encode($plan->isLifetime() ? 'One-time payment' : 'Every ' . $plan->duration_months . ' month(s)') }}, this)"
+        onclick="pmSelectPlan({{ $plan->id }}, {{ $price }}, {{ json_encode($plan->name) }}, {{ json_encode($plan->isLifetime() ? 'One-time payment' : 'Every ' . $plan->periodLabel()) }}, this)"
         data-plan-id="{{ $plan->id }}"
         style="background: {{ $sticky['bg'] }}; border:2px solid {{ $sticky['border'] }}; box-shadow: 0 3px 0 rgba(15,23,42,.08);"
         class="pm-plan-card relative text-left rounded-xl p-4 hover:shadow-lg transition-shadow ring-2 ring-transparent w-full">
@@ -29,7 +29,7 @@
     </div>
     <p class="text-2xl font-bold pm-plan-price" data-base-price="{{ $price }}" style="color: {{ $sticky['text'] }}">{{ format_money($price) }}</p>
     <p class="text-xs mt-0.5 text-slate-600">
-        {{ $plan->isLifetime() ? 'One-time payment' : 'every ' . $plan->duration_months . ' month(s)' }}
+        {{ $plan->isLifetime() ? 'One-time payment' : 'every ' . $plan->periodLabel() }}
     </p>
     @if (($plan->max_transcription_minutes_per_meeting ?? 0) > 0)
         <p class="text-xs mt-2 pt-2 border-t text-slate-600" style="border-color: {{ $plan->normalizedHex() }}40;">

@@ -117,7 +117,7 @@ class AdminPaymentsController extends Controller
             $base = ($subscriber->subscription_expires_at && $subscriber->subscription_expires_at->isFuture())
                 ? $subscriber->subscription_expires_at
                 : now();
-            $expiresAt = $base->copy()->addMonths($plan->duration_months);
+            $expiresAt = $plan->termEnd($base);
         }
 
         $subscriber->forceFill([

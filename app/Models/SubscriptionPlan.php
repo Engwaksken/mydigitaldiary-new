@@ -18,13 +18,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class SubscriptionPlan extends Model
 {
     protected $fillable = [
-        'key', 'name', 'category', 'individual_tier', 'duration_months', 'discount_percent', 'flat_price',
+        'key', 'name', 'category', 'individual_tier', 'duration_months', 'duration_days', 'discount_percent', 'flat_price',
         'included_seats', 'additional_user_price', 'included_extra_recording_minutes', 'is_enabled', 'sort_order', 'features',
         'color', 'badge', 'is_recommended', 'is_best_value', 'transcription_capacity_mb', 'max_transcription_minutes_per_meeting',
     ];
 
     protected $casts = [
         'is_enabled' => 'boolean',
+        'duration_days' => 'integer',
         'discount_percent' => 'decimal:2',
         'flat_price' => 'decimal:2',
         'additional_user_price' => 'decimal:2',
@@ -93,7 +94,51 @@ class SubscriptionPlan extends Model
 
     public function isLifetime(): bool
     {
-        return is_null($this->duration_months);
+        return is_null($this->duration_months) && $this->durationDays() === null;
+    }
+
+    /** Days per term for day-based plans (7 = weekly), else null. */
+    public function durationDays(): ?int
+    {
+        $days = (int) ($this->getAttribute('duration_days') ?? 0);
+
+        return $days > 0 ? $days : null;
+    }
+
+    /**
+     * When one term bought from $from ends: days for a weekly plan,
+     * months otherwise, null for lifetime. Every place that sets an
+     * expiry or an invoice period goes through this.
+     */
+    public function termEnd(\DateTimeInterface $from): ?\Illuminate\Support\Carbon
+    {
+        if ($this->isLifetime()) {
+            return null;
+        }
+
+        $start = \Illuminate\Support\Carbon::instance($from)->copy();
+
+        return ($days = $this->durationDays())
+            ? $start->addDays($days)
+            : $start->addMonths((int) $this->duration_months);
+    }
+
+    /** "week", "month", "3 months", "2 weeks" - for "UGX 3,000 / week". */
+    public function periodLabel(): string
+    {
+        if ($this->isLifetime()) {
+            return 'lifetime';
+        }
+
+        if ($days = $this->durationDays()) {
+            return $days % 7 === 0
+                ? ($days === 7 ? 'week' : ($days / 7).' weeks')
+                : ($days === 1 ? 'day' : $days.' days');
+        }
+
+        $months = (int) $this->duration_months;
+
+        return $months === 1 ? 'month' : ($months === 12 ? 'year' : $months.' months');
     }
 
     /**
@@ -109,6 +154,10 @@ class SubscriptionPlan extends Model
     {
         if (! is_null($this->flat_price)) {
             return (float) $this->flat_price;
+        }
+
+        if ($days = $this->durationDays()) {
+            return round($monthlyPrice * $days / 30, 2);
         }
 
         $base = $monthlyPrice * $this->duration_months;
