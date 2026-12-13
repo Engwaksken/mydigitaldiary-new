@@ -56,7 +56,7 @@ class ExpenseBudgetPickerApiTest extends TestCase
             ->assertJsonPath('data.groups.0.items.0.remaining', 380)
             ->assertJsonPath('data.groups.1.label', now()->subMonthNoOverflow()->format('F Y').' budget');
 
-        $this->assertStringContainsString('Rent — ', $response->json('data.groups.0.items.0.label'));
+        $this->assertStringContainsString('Rent - ', $response->json('data.groups.0.items.0.label'));
         $this->assertStringContainsString('planned', $response->json('data.groups.0.items.0.label'));
         $this->assertStringNotContainsString('Not mine', $response->getContent());
     }
