@@ -57,16 +57,60 @@ final class FreeTierAccess
             && ! $this->organizations->isManagedMember($user);
     }
 
-    /** Whether a free-plan user may open this route. */
-    public function allows(Request $request): bool
-    {
-        $name = (string) ($request->route()?->getName() ?? '');
+    /**
+     * Extra first path segments (after /api/) a free user may write to in
+     * the mobile API: account, billing, notifications and the daily core's
+     * own endpoints. Everything else is checked against FREE_MODULES.
+     */
+    private const FREE_API_SEGMENTS = [
+        'daily-routine',
+        'notifications',
+        'device-tokens',
+        'profile',
+        'personalisation',
+        'privacy',
+        'account-data',
+        'subscription',
+        'biometric',
+        'logout',
+        'email',
+        'me',
+        'organization',
+        'support',
+        'engagement',
+        'extra-requests',
+    ];
 
-        if ($name === '' || in_array($name, self::PREMIUM_ONLY_ROUTES, true)) {
+    /**
+     * Bought extra transcription minutes are paid for separately, so a
+     * free user who has some keeps the meetings modules to use them.
+     */
+    private const MEETING_MODULES = [
+        'meetings',
+        'meeting-recordings',
+        'meeting-recording-segments',
+    ];
+
+    public const PREMIUM_REQUIRED_CODE = 'premium_required';
+
+    /** Whether a free-plan user may open this route. */
+    public function allows(Request $request, ?User $user = null): bool
+    {
+        $isApi = $request->is('api/*');
+        $name = (string) ($request->route()?->getName() ?? '');
+        $module = $isApi ? $this->apiModule($request) : explode('.', $name)[0];
+
+        if (in_array($name, self::PREMIUM_ONLY_ROUTES, true)) {
             return false;
         }
 
-        if ($this->isFreeModule($name)) {
+        if (in_array($module, self::FREE_MODULES, true)
+            || ($isApi && in_array($module, self::FREE_API_SEGMENTS, true))) {
+            return true;
+        }
+
+        if ($user && in_array($module, self::MEETING_MODULES, true)
+            && $user->availableExtraRecordingQuotaMinutes() > 0) {
             return true;
         }
 
@@ -74,8 +118,12 @@ final class FreeTierAccess
             return false;
         }
 
+        if ($isApi) {
+            return true; // reading is always free
+        }
+
         // Forms to add or change premium data would only fail on submit.
-        return ! str_ends_with($name, '.create') && ! str_ends_with($name, '.edit');
+        return $name !== '' && ! str_ends_with($name, '.create') && ! str_ends_with($name, '.edit');
     }
 
     public function isFreeModule(string $routeName): bool
@@ -83,5 +131,11 @@ final class FreeTierAccess
         $prefix = explode('.', $routeName)[0];
 
         return in_array($prefix, self::FREE_MODULES, true);
+    }
+
+    /** First path segment after /api/, e.g. "notes" for /api/notes/5. */
+    private function apiModule(Request $request): string
+    {
+        return (string) ($request->segments()[1] ?? '');
     }
 }

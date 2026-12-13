@@ -157,6 +157,7 @@ class BiometricAuthController extends Controller
             'font_size' => $user->fontSize(),
             'subscription_status' => $user->subscription_status,
             'has_active_access' => $user->hasActiveAccess(),
+            'on_free_plan' => app(\App\Services\FreeTierAccess::class)->isOnFreePlan($user),
             'email_verified' => ! is_null($user->email_verified_at),
             'email_verified_at' => $user->email_verified_at?->toIso8601String(),
             'alarms_muted' => (bool) $user->alarms_muted,

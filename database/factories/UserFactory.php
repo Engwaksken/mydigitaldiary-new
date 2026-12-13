@@ -30,6 +30,9 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
+            // Matches the column's database default, so the in-memory model
+            // (e.g. Sanctum::actingAs) agrees with a freshly loaded one.
+            'subscription_status' => 'trial',
             // Most tests use an established account; see needsOnboarding().
             'onboarding_completed_at' => now(),
         ];

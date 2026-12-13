@@ -42,6 +42,7 @@ class SubscriptionController extends Controller
             'subscription_plan' => $user->subscriptionPlan?->name,
             'subscription_expires_at' => $user->subscription_expires_at?->toIso8601String(),
             'has_active_access' => $user->hasActiveAccess(),
+            'on_free_plan' => app(\App\Services\FreeTierAccess::class)->isOnFreePlan($user),
             'account_phone' => $accountPhone,
             'value_summary' => [
                 'tasks_completed' => \App\Models\ProjectTask::where('user_id', $user->id)->where('status', 'completed')->whereMonth('updated_at', now()->month)->whereYear('updated_at', now()->year)->count(),

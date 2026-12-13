@@ -90,7 +90,7 @@ Route::middleware(['auth:sanctum', 'mobile.idempotent'])->group(function () {
 // fixing that collision for all ~20 affected modules at once and
 // preventing it from ever recurring for any route added to this group
 // in the future.
-Route::middleware(['auth:sanctum', 'verified.api', 'mobile.idempotent'])->name('api.')->group(function () {
+Route::middleware(['auth:sanctum', 'verified.api', 'free-plan.api', 'mobile.idempotent'])->name('api.')->group(function () {
     Route::get('support/attachments/{attachment}', [SupportAttachmentController::class, 'download'])
         ->where('attachment', '[^/]+')
         ->name('support.attachment.download');
@@ -495,7 +495,7 @@ Route::middleware(['auth:sanctum', 'verified.api', 'mobile.idempotent'])->name('
 
 require __DIR__.'/growth_api.php';
 
-Route::middleware(['auth:sanctum', 'verified.api'])->get(
+Route::middleware(['auth:sanctum', 'verified.api', 'free-plan.api'])->get(
     'organization/access-context',
     \App\Http\Controllers\Api\OrganizationAccessController::class
 );

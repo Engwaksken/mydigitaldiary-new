@@ -38,7 +38,7 @@ final class EnsureSubscribedOrOrganizationMember
         if (! $this->access->hasEffectiveAccess($user)) {
             // Expired individual users drop to the free plan: they can
             // still see all their data and use the daily core.
-            if ($this->freeTier->isOnFreePlan($user) && $this->freeTier->allows($request)) {
+            if ($this->freeTier->isOnFreePlan($user) && $this->freeTier->allows($request, $user)) {
                 return $next($request);
             }
 

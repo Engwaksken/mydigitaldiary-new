@@ -55,7 +55,7 @@ class EnsureUserHasAccess
 
         $freeTier = app(FreeTierAccess::class);
 
-        if ($freeTier->isOnFreePlan($user) && $freeTier->allows($request)) {
+        if ($freeTier->isOnFreePlan($user) && $freeTier->allows($request, $user)) {
             return $next($request);
         }
 

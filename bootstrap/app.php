@@ -30,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'support.staff' => EnsureUserIsSupportStaff::class,
             'mobile.idempotent' => EnsureIdempotentMobileWrite::class,
             'verified.api' => EnsureApiEmailIsVerified::class,
+            'free-plan.api' => \App\Http\Middleware\EnforceFreePlanOnApi::class,
         ]);
 
         /*
