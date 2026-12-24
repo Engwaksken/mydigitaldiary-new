@@ -5,7 +5,6 @@
     $progress = (int)($snapshot['progress'] ?? $goal->progress_percent ?? 0);
     $components = $snapshot['components'] ?? [];
 @endphp
-@include('personal-goals._backdrop')
 <div class="max-w-6xl mx-auto space-y-5">
     <div class="flex flex-wrap items-start justify-between gap-3">
         <div>

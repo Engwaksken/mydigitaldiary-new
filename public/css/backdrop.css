@@ -1,0 +1,32 @@
+/*
+ * The drawing behind every page: a target in the sky, mountains and a flag.
+ * It stays put while the page scrolls; tables and cards let it show through.
+ */
+html { background: none !important; }
+body { background: transparent !important; }
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+        url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIiBmaWxsPSJub25lIiBzdHJva2U9IiM3YzNhZWQiIHN0cm9rZS1vcGFjaXR5PSIuMjQiIHN0cm9rZS13aWR0aD0iOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIj48Y2lyY2xlIGN4PSIxMTAiIGN5PSI5MCIgcj0iODAiLz48Y2lyY2xlIGN4PSIxMTAiIGN5PSI5MCIgcj0iNTAiLz48Y2lyY2xlIGN4PSIxMTAiIGN5PSI5MCIgcj0iMTkiIGZpbGw9IiNmNTllMGIiIGZpbGwtb3BhY2l0eT0iLjU1IiBzdHJva2U9Im5vbmUiLz48cGF0aCBkPSJNMTEwIDkwIDggMTU4Ii8+PC9zdmc+"),
+        url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjAwIDUyMCIgcHJlc2VydmVBc3BlY3RSYXRpbz0ibm9uZSI+PHBhdGggZD0iTTAgNTIwVjI2MEwyMTAgMTQwbDE3MCAxMDBMNzIwIDYwbDI5MCAxNjAgMTkwLTgwdjM4MHoiIGZpbGw9IiM3YzNhZWQiIGZpbGwtb3BhY2l0eT0iLjE2Ii8+PHBhdGggZD0iTTAgNTIwVjM1MGwzMTAtOTAgMjkwIDE0MCAzMzAtMTIwIDI3MCAxMzB2MTEweiIgZmlsbD0iIzAwODk3YiIgZmlsbC1vcGFjaXR5PSIuMiIvPjxwYXRoIGQ9Ik03MjAgNjBWNGw0NCAxNy00NCAxNyIgZmlsbD0iI2Y1OWUwYiIgZmlsbC1vcGFjaXR5PSIuODUiIHN0cm9rZT0iI2Y1OWUwYiIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+"),
+        linear-gradient(#e9e1fd, #fdf3e1 50%, #ddf3ef);
+    background-repeat: no-repeat;
+    background-position: right 1.5rem top 3.5rem, center bottom, center;
+    background-size: 200px, 100% 60vh, cover;
+}
+.auth-form-section { background: transparent !important; }
+
+.pm-card-bg { background-color: rgba(255, 255, 255, .84); }
+#main-content .pm-dt-wrap { background: rgba(255, 255, 255, .78); }
+#main-content .pm-dt tbody tr:hover { background: rgba(255, 255, 255, .6); }
+
+/* Muted text often sits straight on the drawing, so it is a shade darker. */
+#main-content .text-slate-400, #main-content .text-slate-500,
+.pm-guest-shell .text-slate-500, .auth-form-section > :not(.auth-card-wrapper), .auth-form-section > :not(.auth-card-wrapper) a,
+.pm-layout-footer, .pm-layout-footer a { color: #475569 !important; }
+
+@media print { body::before { display: none; } }

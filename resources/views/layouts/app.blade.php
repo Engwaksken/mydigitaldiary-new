@@ -57,6 +57,9 @@
     {{-- Shared list tables (no sideways scrolling) + compact summary strip --}}
     <link rel="stylesheet" href="{{ asset('css/data-table.css') }}?v={{ filemtime(public_path('css/data-table.css')) }}">
 
+    {{-- The drawing behind every page --}}
+    <link rel="stylesheet" href="{{ asset('css/backdrop.css') }}?v={{ filemtime(public_path('css/backdrop.css')) }}">
+
     {{-- PWA install metadata (manifest link, theme colour, iOS icons) --}}
     @include('partials.pwa-head')
     @stack('styles')

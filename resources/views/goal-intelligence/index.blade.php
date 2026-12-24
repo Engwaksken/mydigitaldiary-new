@@ -2,7 +2,6 @@
 @section('title', 'Goals & Next Actions')
 @section('content')
 @php($summary = $goalData['summary'] ?? [])
-@include('personal-goals._backdrop')
 <div class="max-w-7xl mx-auto space-y-5">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div><h1 class="text-2xl font-bold text-slate-900">Goals & Next Actions</h1><p class="text-sm text-slate-500 mt-1">One view of the goals that need your attention most.</p></div>

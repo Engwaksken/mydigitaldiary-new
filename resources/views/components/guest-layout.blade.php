@@ -85,6 +85,7 @@
             .guest-brand-mark { width: 44px; height: 44px; }
         }
     </style>
+    <link rel="stylesheet" href="{{ asset('css/backdrop.css') }}?v={{ filemtime(public_path('css/backdrop.css')) }}">
 </head>
 <body class="text-slate-900 antialiased">
 @include('partials.accessibility-widget')

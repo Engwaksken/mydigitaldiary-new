@@ -12,6 +12,7 @@
         .pm-input { display: block; width: 100%; border: 1px solid #cbd5e1 !important; border-radius: 0.5rem; padding: 0.5rem 0.75rem; background: white !important; color: #1e293b !important; }
         .pm-input:focus { outline: 2px solid var(--brand-2); border-color: transparent !important; }
     </style>
+    <link rel="stylesheet" href="{{ asset('css/backdrop.css') }}?v={{ filemtime(public_path('css/backdrop.css')) }}">
 </head>
 <body class="bg-slate-50 min-h-screen">
     <div class="max-w-5xl mx-auto px-4 py-10">
