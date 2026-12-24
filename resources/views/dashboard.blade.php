@@ -23,7 +23,7 @@
     }
 
     $firstName = trim(explode(' ', auth()->user()->name ?? 'User')[0] ?? 'User');
-    $money = static fn ($value) => 'UGX '.number_format((float) $value, 0);
+    $money = static fn ($value) => money($value);
 
     // PersonalProgressService returns one nested payload. The dashboard cards
     // read these two child arrays directly, so bind them here instead of
@@ -1309,13 +1309,17 @@
 
             reviewTitle.textContent = title;
 
+            // Short on phones, like App\Support\Money.
+            const reviewMoney = value => 'UGX ' + Number(value || 0).toLocaleString('en', window.matchMedia('(max-width: 767.98px)').matches
+                ? { notation: 'compact', maximumFractionDigits: 2 }
+                : {});
             const metrics = [
                 ['Tasks', `${data.tasks_completed || 0}/${data.tasks_total || 0}`],
                 ['Completion', `${data.completion_percent || 0}%`],
                 ['Meaningful days', `${data.meaningful_days || 0}`],
                 ['Exercise', `${data.exercise_sessions || 0} sessions`],
-                ['Income', `UGX ${Number(data.income || 0).toLocaleString()}`],
-                ['Expenses', `UGX ${Number(data.expenses || 0).toLocaleString()}`],
+                ['Income', reviewMoney(data.income)],
+                ['Expenses', reviewMoney(data.expenses)],
                 ['Current streak', `${streak.current || 0} days`],
                 ['Best streak', `${streak.best || 0} days`]
             ];
@@ -1517,7 +1521,9 @@
     const start = @json($startDayPopupStats);
     const end = @json($endDayPopupStats);
 
-    const money = value => `UGX ${Number(value || 0).toLocaleString()}`;
+    const money = value => 'UGX ' + Number(value || 0).toLocaleString('en', window.matchMedia('(max-width: 767.98px)').matches
+        ? { notation: 'compact', maximumFractionDigits: 2 }
+        : {});
     let current = 'start';
 
     function card(label, value) {

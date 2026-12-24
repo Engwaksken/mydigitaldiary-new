@@ -97,6 +97,11 @@ class Budget extends Model
                     ->sum('amount')
                 : 0.0);
 
+        // A ticked debt payment reduces the debt instead of adding an Expense.
+        if ($this->is_expensed && $this->application_type === 'debt_payment') {
+            $spent += (float) $this->applied_amount;
+        }
+
         $amount = (float) $this->amount;
         $spent = round($spent, 2);
 
@@ -106,5 +111,25 @@ class Budget extends Model
         $this->setAttribute('is_completed', $amount > 0 && $spent >= $amount);
 
         return $this;
+    }
+
+    /** The status shown on the Budgets page. */
+    public function paymentLabel(): string
+    {
+        return match (true) {
+            $this->is_expensed && $this->application_type === 'debt_payment' => 'Debt Paid',
+            (bool) $this->is_expensed => 'In Expenses',
+            $this->spent_amount > 0 && $this->remaining_amount > 0 => 'Part paid',
+            $this->spent_amount > 0 => 'Fully spent',
+            default => 'Not paid',
+        };
+    }
+
+    /** What is still to be spent; a ticked item is settled, so only overspending counts. */
+    public function openBalance(): float
+    {
+        $left = (float) $this->remaining_amount;
+
+        return $this->is_expensed ? min(0.0, $left) : $left;
     }
 }

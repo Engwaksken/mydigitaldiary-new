@@ -72,7 +72,7 @@
 @elseif ($field['name'] === 'savings_goal_id' && isset($item->goal))
     {{ $item->goal->name }}
 @elseif ($field['money'] ?? false)
-    {{ $value !== null ? format_money($value) : '' }}
+    {{ $value !== null ? money($value) : '' }}
 @elseif ($field['type'] === 'checkbox')
     @if ($value)
         <i class="fa-solid fa-circle-check text-emerald-500" aria-hidden="true"></i>

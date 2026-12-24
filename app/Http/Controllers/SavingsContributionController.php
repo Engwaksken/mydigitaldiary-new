@@ -54,8 +54,8 @@ class SavingsContributionController extends CrudController
         $allTime = (clone $base)->sum('amount');
 
         return [
-            ['label' => 'This month', 'value' => format_money($thisMonth), 'icon' => 'fa-solid fa-coins', 'color' => 'lime'],
-            ['label' => 'All-time total', 'value' => format_money($allTime), 'icon' => 'fa-solid fa-sack-dollar', 'color' => 'green'],
+            ['label' => 'This month', 'value' => money($thisMonth), 'icon' => 'fa-solid fa-coins', 'color' => 'lime'],
+            ['label' => 'All-time total', 'value' => money($allTime), 'icon' => 'fa-solid fa-sack-dollar', 'color' => 'green'],
             ['label' => 'Contributions logged', 'value' => (string) $base->count(), 'icon' => 'fa-solid fa-list-ol', 'color' => 'slate'],
         ];
     }

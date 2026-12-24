@@ -384,11 +384,11 @@
                     <div class="grid grid-cols-2 gap-3 mt-5">
                         <div class="rounded-xl bg-emerald-50/60 p-3">
                             <p class="text-[11px] uppercase tracking-wide font-semibold text-emerald-600">Saved</p>
-                            <p class="font-bold text-slate-800 mt-1">{{ format_money($saved) }}</p>
+                            <p class="font-bold text-slate-800 mt-1">{{ money($saved) }}</p>
                         </div>
                         <div class="rounded-xl bg-slate-50 p-3">
                             <p class="text-[11px] uppercase tracking-wide font-semibold text-slate-500">Target</p>
-                            <p class="font-bold text-slate-800 mt-1">{{ format_money($target) }}</p>
+                            <p class="font-bold text-slate-800 mt-1">{{ money($target) }}</p>
                         </div>
                     </div>
 
@@ -410,7 +410,7 @@
                     <div class="mt-4 grid grid-cols-2 gap-3 text-xs">
                         <div>
                             <p class="text-slate-400">Remaining</p>
-                            <p class="font-semibold text-slate-700 mt-0.5">{{ format_money($remaining) }}</p>
+                            <p class="font-semibold text-slate-700 mt-0.5">{{ money($remaining) }}</p>
                         </div>
                         <div>
                             <p class="text-slate-400">Target date</p>

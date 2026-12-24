@@ -47,25 +47,25 @@ class IncomeController extends CrudController
         return [
             [
                 'label' => 'Total Income',
-                'value' => format_money($summary['total_income']),
+                'value' => money($summary['total_income']),
                 'icon' => 'fa-solid fa-sack-dollar',
                 'color' => 'emerald',
             ],
             [
                 'label' => 'Monthly Income',
-                'value' => format_money($summary['monthly_income']),
+                'value' => money($summary['monthly_income']),
                 'icon' => 'fa-solid fa-calendar-days',
                 'color' => 'teal',
             ],
             [
                 'label' => 'Balance',
-                'value' => format_money($summary['balance']),
+                'value' => money($summary['balance']),
                 'icon' => 'fa-solid fa-scale-balanced',
                 'color' => $summary['balance'] >= 0 ? 'indigo' : 'rose',
             ],
             [
                 'label' => 'Total Income Out',
-                'value' => format_money($summary['total_income_out']),
+                'value' => money($summary['total_income_out']),
                 'icon' => 'fa-solid fa-arrow-up-right-from-square',
                 'color' => 'amber',
             ],

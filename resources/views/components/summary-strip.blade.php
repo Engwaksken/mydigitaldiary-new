@@ -47,7 +47,7 @@
                     </span>
                     <span class="min-w-0">
                         <span class="pm-summary-label" title="{{ $stat['label'] }}">{{ $stat['label'] }}</span>
-                        <span class="pm-summary-value" title="{{ $stat['value'] }}">{{ $stat['value'] }}</span>
+                        <span class="pm-summary-value" title="{{ (string) $stat['value'] }}">{{ $stat['value'] }}</span>
                     </span>
             @if ($statRoute)
                 </a>

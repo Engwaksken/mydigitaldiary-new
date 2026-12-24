@@ -112,7 +112,7 @@
                                 @endif
                             </td>
                             <td class="px-4 py-3 text-right font-bold text-slate-800">
-                                {{ format_money($budgetItem->amount) }}
+                                {{ money($budgetItem->amount) }}
                             </td>
                             <td class="px-4 py-3 text-slate-600 max-w-sm">
                                 {{ \Illuminate\Support\Str::limit((string) $budgetItem->notes, 80) ?: '-' }}
@@ -145,7 +145,7 @@
                             Total for {{ $selectedBudgetMonth }}
                         </td>
                         <td class="px-4 py-3 text-right font-black text-slate-900">
-                            {{ format_money($monthlyBudgetItems->sum('amount')) }}
+                            {{ money($monthlyBudgetItems->sum('amount')) }}
                         </td>
                         <td colspan="3" class="px-4 py-3 text-right text-xs text-slate-500">
                             {{ $budgetExpenseLinkingReady ? $monthlyBudgetItems->where('is_expensed', true)->count() : 0 }}

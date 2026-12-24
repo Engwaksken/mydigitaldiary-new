@@ -32,14 +32,11 @@
     $expensedCount = (int) ($expensedCount ?? 0);
     $pageLoadWarning = $pageLoadWarning ?? null;
     $money = function ($value) {
-        if (function_exists('format_money')) {
-            return format_money((float) $value);
-        }
-
-        return number_format((float) $value, 0);
+        return money($value);
     };
 
     $total = $items->sum('amount');
+    $balance = $items->sum(fn ($item) => $item->openBalance());
     $expensedCount = in_array('is_expensed', $columns, true)
         ? $items->filter(fn ($item) => (bool) data_get($item, 'is_expensed'))->count()
         : 0;
@@ -208,12 +205,16 @@
                         <strong class="ml-1 text-slate-900">{{ $money($total) }}</strong>
                     </div>
                     <div>
+                        <span class="text-slate-500">Balance</span>
+                        <strong id="budget-month-balance" class="ml-1 {{ $balance < 0 ? 'text-rose-700' : 'text-slate-900' }}">{{ $money($balance) }}</strong>
+                    </div>
+                    <div>
                         <span class="text-slate-500">Items</span>
                         <strong class="ml-1 text-slate-900">{{ $items->count() }}</strong>
                     </div>
                     <div>
                         <span class="text-slate-500">Expensed</span>
-                        <strong class="ml-1 text-emerald-700">{{ $expensedCount }}/{{ $items->count() }}</strong>
+                        <strong id="budget-expensed-count" class="ml-1 text-emerald-700">{{ $expensedCount }}/{{ $items->count() }}</strong>
                     </div>
                 </div>
             </div>
@@ -275,10 +276,11 @@
                                         <span
                                             id="budget-status-{{ $item->id }}"
                                             class="pm-dt-pill {{ $isExpensed ? 'is-green' : 'is-slate' }}"
-                                        >{{ $isExpensed ? ($isDebtPayment ? 'Debt Paid' : 'In Expenses') : 'Not paid' }}</span>
+                                        >{{ $item->paymentLabel() }}</span>
                                     </td>
                                     <td class="pm-dt-num">
                                         {{ $money($item->amount) }}
+                                        <span id="budget-balance-{{ $item->id }}">@include('budgets._balance')</span>
                                     </td>
                                     <td class="pm-dt-actions">
                                         <details class="pm-dt-menu">
@@ -747,19 +749,21 @@
                 status.className =
                     'pm-dt-pill ' + (wanted ? 'is-green' : 'is-slate');
 
-                const appliedType =
-                    data?.data?.application_type || 'expense';
+                status.textContent = data.status_label || (wanted ? 'In Expenses' : 'Not paid');
 
-                status.textContent =
-                    (
-                        wanted
-                            ? (
-                                appliedType === 'debt_payment'
-                                    ? 'Debt Paid'
-                                    : 'In Expenses'
-                            )
-                            : 'Not paid'
-                    );
+                const balance = document.getElementById('budget-balance-' + id);
+                if (balance && typeof data.balance_html === 'string') {
+                    balance.innerHTML = data.balance_html;
+                }
+                const monthBalance = document.getElementById('budget-month-balance');
+                if (monthBalance && typeof data.month_balance_html === 'string') {
+                    monthBalance.innerHTML = data.month_balance_html;
+                }
+                const count = document.getElementById('budget-expensed-count');
+                const boxes = [...document.querySelectorAll('.pm-dt-check input')];
+                if (count) {
+                    count.textContent = boxes.filter(box => box.checked).length + '/' + boxes.length;
+                }
             }
         } catch (error) {
             checkbox.checked = !wanted;

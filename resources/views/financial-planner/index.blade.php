@@ -57,7 +57,7 @@
                 </div>
                 <div class="min-w-0">
                     <div class="text-[11px] uppercase tracking-wide text-slate-500 truncate">{{ $card[0] }}</div>
-                    <div class="mt-0.5 font-bold text-base text-slate-900 truncate">{{ format_money($card[1]) }}</div>
+                    <div class="mt-0.5 font-bold text-base text-slate-900 truncate">{{ money($card[1]) }}</div>
                 </div>
             </div>
         @endforeach
@@ -75,19 +75,19 @@
             <div class="grid sm:grid-cols-2 gap-4">
                 <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
                     <div class="text-sm text-slate-500">Starting retirement + linked savings</div>
-                    <div class="mt-1 text-xl font-bold text-slate-900">{{ format_money($metrics['starting']) }}</div>
+                    <div class="mt-1 text-xl font-bold text-slate-900">{{ money($metrics['starting']) }}</div>
                 </div>
                 <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
                     <div class="text-sm text-slate-500">Monthly retirement contribution</div>
-                    <div class="mt-1 text-xl font-bold text-slate-900">{{ format_money($metrics['contribution']) }}</div>
+                    <div class="mt-1 text-xl font-bold text-slate-900">{{ money($metrics['contribution']) }}</div>
                 </div>
                 <div class="rounded-xl p-4" style="background:var(--brand-1-tint-10)">
                     <div class="text-sm font-medium" style="color:var(--brand-1-dark)">Projected savings at retirement</div>
-                    <div class="mt-1 text-xl font-bold" style="color:var(--brand-1-dark)">{{ format_money($metrics['future']) }}</div>
+                    <div class="mt-1 text-xl font-bold" style="color:var(--brand-1-dark)">{{ money($metrics['future']) }}</div>
                 </div>
                 <div class="rounded-xl bg-amber-50 p-4 border border-amber-100">
                     <div class="text-sm text-amber-700">Estimated retirement target</div>
-                    <div class="mt-1 text-xl font-bold text-amber-900">{{ format_money($metrics['target']) }}</div>
+                    <div class="mt-1 text-xl font-bold text-amber-900">{{ money($metrics['target']) }}</div>
                 </div>
             </div>
 
@@ -104,15 +104,15 @@
             <div class="grid sm:grid-cols-3 gap-3 mt-5 text-sm">
                 <div class="border border-slate-200 rounded-xl p-3">
                     <span class="text-slate-500">Savings goals target</span>
-                    <div class="font-semibold text-slate-900">{{ format_money($metrics['goalTarget']) }}</div>
+                    <div class="font-semibold text-slate-900">{{ money($metrics['goalTarget']) }}</div>
                 </div>
                 <div class="border border-slate-200 rounded-xl p-3">
                     <span class="text-slate-500">Avg. monthly savings</span>
-                    <div class="font-semibold text-slate-900">{{ format_money($metrics['monthlySaved']) }}</div>
+                    <div class="font-semibold text-slate-900">{{ money($metrics['monthlySaved']) }}</div>
                 </div>
                 <div class="border border-slate-200 rounded-xl p-3">
                     <span class="text-slate-500">Inflation-adjusted monthly need</span>
-                    <div class="font-semibold text-slate-900">{{ format_money($metrics['inflated']) }}</div>
+                    <div class="font-semibold text-slate-900">{{ money($metrics['inflated']) }}</div>
                 </div>
             </div>
 

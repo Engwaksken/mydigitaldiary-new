@@ -4,9 +4,7 @@
 
 @section('content')
 @php
-    $money = fn ($value) => function_exists('format_money')
-        ? format_money((float) $value)
-        : 'UGX '.number_format((float) $value, 0);
+    $money = fn ($value) => money($value);
 
     $focus = $goalSummary['latest'] ?? null;
 @endphp

@@ -8,7 +8,7 @@
     $comparison = $review['comparison'] ?? [];
     $momentum = $review['momentum'] ?? [];
     $value = $review['value'] ?? [];
-    $format = fn ($value) => \App\Models\SiteSetting::current()->formatMoneyForUser((float) $value, auth()->user());
+    $format = fn ($value) => money($value);
     $deltaMeta = function ($value, $inverse = false, $suffix = '%') {
         if ($value === null) return ['No previous data', 'text-slate-400', 'fa-minus'];
         $value = (float) $value;

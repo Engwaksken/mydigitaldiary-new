@@ -14,7 +14,7 @@
             @csrf
             <div class="md:col-span-1">
                 <div class="font-bold">{{ $debt->person_name }}</div>
-                <div class="text-xs text-slate-500">{{ ucfirst($debt->type) }} · {{ format_money($debt->amount) }}</div>
+                <div class="text-xs text-slate-500">{{ ucfirst($debt->type) }} · {{ money($debt->amount) }}</div>
                 <div class="text-xs text-slate-400 mt-1">{{ $debt->contact_email ?: 'No email' }} · {{ $debt->contact_phone ?: 'No phone' }}</div>
             </div>
             <label class="text-sm">Channel<select name="channel" class="pm-input mt-1 w-full"><option value="email">Email</option><option value="sms">SMS</option><option value="both">Email + SMS</option></select></label>

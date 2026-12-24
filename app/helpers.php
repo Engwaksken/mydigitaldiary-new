@@ -39,14 +39,16 @@ if (! function_exists('format_short_money')) {
         $meta = $settings->currencyMeta($user?->preferredCurrencyCode());
         $value = $settings->convertBaseAmount((float) $amount, $meta['code']);
         $abs = abs($value);
-        $suffix = '';
-        $divisor = 1;
-        if ($abs >= 1000000000) { $suffix='B'; $divisor=1000000000; }
-        elseif ($abs >= 1000000) { $suffix='M'; $divisor=1000000; }
-        elseif ($abs >= 1000) { $suffix='K'; $divisor=1000; }
-        $shown = $value / $divisor;
-        $decimals = $suffix === '' ? $meta['decimals'] : ($shown == (int)$shown ? 0 : 2);
-        return trim($meta['symbol'].' '.rtrim(rtrim(number_format($shown,$decimals,'.',''), '0'), '.').$suffix);
+        foreach (['B' => 1000000000, 'M' => 1000000, 'K' => 1000] as $suffix => $divisor) {
+            // Just under the next unit rounds up to it: 999,999 is 1M, not 1000K.
+            if ($abs >= $divisor * 0.999995) {
+                $shown = number_format($value / $divisor, 2, '.', '');
+
+                return trim($meta['symbol'].' '.rtrim(rtrim($shown, '0'), '.').$suffix);
+            }
+        }
+
+        return trim($meta['symbol'].' '.number_format($value, $meta['decimals']));
     }
 }
 
@@ -57,5 +59,13 @@ if (! function_exists('format_money_short')) {
     function format_money_short(float|int|string $amount): string
     {
         return format_short_money($amount);
+    }
+}
+
+if (! function_exists('money')) {
+    /** For pages: the full amount on computers, the short one on phones. */
+    function money(float|int|string|null $amount): \App\Support\Money
+    {
+        return new \App\Support\Money((float) $amount);
     }
 }

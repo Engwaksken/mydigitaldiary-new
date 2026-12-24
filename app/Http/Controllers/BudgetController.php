@@ -52,7 +52,8 @@ class BudgetController extends Controller
                 $monthQuery = clone $base;
                 if (in_array('month_year', $columns, true)) $monthQuery->where('month_year', $selectedMonth);
                 if (in_array('period', $columns, true)) $monthQuery->where('period', 'monthly');
-                $items = $monthQuery->orderBy('id')->get();
+                $items = $monthQuery->withSpending()->orderBy('id')->get()
+                    ->each(fn (Budget $budget) => $budget->appendSpending());
 
                 if (in_array('amount', $columns, true)) {
                     $total = (float) $items->sum('amount');
@@ -241,7 +242,18 @@ class BudgetController extends Controller
                 return response()->json([
                     'success' => true,
                     'message' => $message,
-                    'data' => $budget,
+                    'data' => $budget->appendSpending(),
+                    'status_label' => $budget->paymentLabel(),
+                    'balance_html' => view('budgets._balance', ['item' => $budget])->render(),
+                    'month_balance_html' => money(
+                        Budget::query()->withSpending()
+                            ->where('user_id', $budget->user_id)
+                            ->where('is_archived', false)
+                            ->where('period', 'monthly')
+                            ->where('month_year', $budget->month_year)
+                            ->get()
+                            ->sum(fn (Budget $item) => $item->appendSpending()->openBalance())
+                    )->toHtml(),
                 ]);
             }
 

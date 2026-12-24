@@ -401,3 +401,19 @@ html:not(.pm-a11y-underline-links) a.pm-summary-cell { text-decoration: none; }
 @media (max-width: 767.98px) {
     .pm-dt-desktop-only { display: none !important; }
 }
+
+/* Amounts (App\Support\Money): full on computers, short and smaller on phones. */
+.pm-money { white-space: nowrap; }
+.pm-money-short { display: none; }
+.pm-budget-left, .pm-budget-spent { display: block; font-size: .75rem; font-weight: 600; }
+.pm-budget-left { color: #047857; }
+.pm-budget-left.is-over { color: #be123c; }
+.pm-budget-spent { color: #475569; }
+@media (max-width: 767.98px) {
+    .pm-money-full { display: none; }
+    .pm-money-short { display: inline; }
+    .pm-dt tbody td.pm-dt-num { font-size: .8125rem; }
+    .pm-dt tbody td.pm-dt-num :is(.pm-budget-left, .pm-budget-spent) { font-size: .6875rem; }
+    .pm-summary-value { font-size: .875rem; }
+    .text-xl:has(> .pm-money), .text-base:has(> .pm-money) { font-size: .9375rem; }
+}

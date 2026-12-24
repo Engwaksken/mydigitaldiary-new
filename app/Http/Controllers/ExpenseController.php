@@ -334,14 +334,14 @@ class ExpenseController extends CrudController
         return [
             [
                 'label' => 'This month',
-                'value' => format_money($thisMonth),
+                'value' => money($thisMonth),
                 'icon' => 'fa-solid fa-receipt',
                 'color' => 'rose',
             ],
             [
                 'label' => 'Of this month\'s budget',
                 'value' => $monthBudget > 0
-                    ? round(((float) $thisMonth / $monthBudget) * 100) . '% of ' . format_money($monthBudget)
+                    ? round(((float) $thisMonth / $monthBudget) * 100) . '% of ' . format_short_money($monthBudget)
                     : 'No budget yet',
                 'icon' => 'fa-solid fa-wallet',
                 'color' => $monthBudget > 0 && (float) $thisMonth > $monthBudget ? 'amber' : 'emerald',
@@ -357,7 +357,7 @@ class ExpenseController extends CrudController
             ],
             [
                 'label' => 'This year',
-                'value' => format_money($thisYear),
+                'value' => money($thisYear),
                 'icon' => 'fa-solid fa-calendar-days',
                 'color' => 'teal',
             ],

@@ -216,10 +216,10 @@ class DebtController extends CrudController
         $monthLent = (float) (clone $currentMonth)->where('type', 'lent')->sum('amount');
 
         return [
-            ['label' => now()->format('M Y').' Borrowed', 'value' => format_money($monthBorrowed), 'icon' => 'fa-solid fa-arrow-down', 'color' => 'rose'],
-            ['label' => now()->format('M Y').' Lent', 'value' => format_money($monthLent), 'icon' => 'fa-solid fa-arrow-up', 'color' => 'emerald'],
-            ['label' => 'Outstanding Borrowed', 'value' => format_money($outstandingBorrowed), 'icon' => 'fa-solid fa-arrow-trend-down', 'color' => 'amber'],
-            ['label' => 'Outstanding Lent', 'value' => format_money($outstandingLent), 'icon' => 'fa-solid fa-arrow-trend-up', 'color' => 'sky'],
+            ['label' => now()->format('M Y').' Borrowed', 'value' => money($monthBorrowed), 'icon' => 'fa-solid fa-arrow-down', 'color' => 'rose'],
+            ['label' => now()->format('M Y').' Lent', 'value' => money($monthLent), 'icon' => 'fa-solid fa-arrow-up', 'color' => 'emerald'],
+            ['label' => 'Outstanding Borrowed', 'value' => money($outstandingBorrowed), 'icon' => 'fa-solid fa-arrow-trend-down', 'color' => 'amber'],
+            ['label' => 'Outstanding Lent', 'value' => money($outstandingLent), 'icon' => 'fa-solid fa-arrow-trend-up', 'color' => 'sky'],
         ];
     }
 }

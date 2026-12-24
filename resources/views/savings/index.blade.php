@@ -31,17 +31,17 @@
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="bg-white border rounded-xl p-4 border-l-4 border-l-emerald-500">
             <div class="text-xs text-slate-500">Total Saved</div>
-            <div class="text-xl font-bold">{{ format_money($totalSaved) }}</div>
+            <div class="text-xl font-bold">{{ money($totalSaved) }}</div>
         </div>
 
         <div class="bg-white border rounded-xl p-4 border-l-4 border-l-blue-500">
             <div class="text-xs text-slate-500">Total Target</div>
-            <div class="text-xl font-bold">{{ format_money($totalTarget) }}</div>
+            <div class="text-xl font-bold">{{ money($totalTarget) }}</div>
         </div>
 
         <div class="bg-white border rounded-xl p-4 border-l-4 border-l-amber-500">
             <div class="text-xs text-slate-500">Remaining</div>
-            <div class="text-xl font-bold">{{ format_money($totalRemaining) }}</div>
+            <div class="text-xl font-bold">{{ money($totalRemaining) }}</div>
         </div>
 
         <div class="bg-white border rounded-xl p-4 border-l-4 border-l-violet-500">
@@ -138,9 +138,9 @@
 
                 <p class="text-sm text-slate-500 mt-3">
                     Saved
-                    <strong class="text-slate-700">{{ format_money($goal->saved_amount) }}</strong>
+                    <strong class="text-slate-700">{{ money($goal->saved_amount) }}</strong>
                     of
-                    <strong class="text-slate-700">{{ format_money($goal->target_amount) }}</strong>
+                    <strong class="text-slate-700">{{ money($goal->target_amount) }}</strong>
                 </p>
 
                 @if($goal->target_date)
@@ -165,7 +165,7 @@
                             Saved
                         </div>
                         <div class="font-bold text-slate-800 mt-1">
-                            {{ format_money($goal->saved_amount) }}
+                            {{ money($goal->saved_amount) }}
                         </div>
                     </div>
 
@@ -174,7 +174,7 @@
                             Remaining
                         </div>
                         <div class="font-bold text-slate-800 mt-1">
-                            {{ format_money($goal->remaining_amount) }}
+                            {{ money($goal->remaining_amount) }}
                         </div>
                     </div>
                 </div>
@@ -199,7 +199,7 @@
                         <div class="mt-2 flex flex-wrap gap-2">
                             @foreach($goal->contributions->take(3) as $contribution)
                                 <span class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 text-xs">
-                                    {{ format_money($contribution->amount) }}
+                                    {{ money($contribution->amount) }}
                                     ·
                                     {{ $contribution->contributed_at?->format('d M Y') }}
                                 </span>

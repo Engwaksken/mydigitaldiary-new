@@ -51,7 +51,7 @@ class EducationPlanController extends CrudController
         return [
             ['label' => 'In progress', 'value' => (string) (clone $base)->where('status', 'in_progress')->count(), 'icon' => 'fa-solid fa-book-open', 'color' => 'purple'],
             ['label' => 'Completed', 'value' => (string) (clone $base)->where('status', 'completed')->count(), 'icon' => 'fa-solid fa-graduation-cap', 'color' => 'violet'],
-            ['label' => 'Total invested', 'value' => format_money($totalCost), 'icon' => 'fa-solid fa-sack-dollar', 'color' => 'emerald'],
+            ['label' => 'Total invested', 'value' => money($totalCost), 'icon' => 'fa-solid fa-sack-dollar', 'color' => 'emerald'],
         ];
     }
 
