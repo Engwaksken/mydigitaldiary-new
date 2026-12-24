@@ -101,6 +101,10 @@ class ReminderController extends ApiCrudController
 
         $overlapWarning = $this->syncItemsAndCheckOverlap($reminder, $itemIds);
 
+        // Include the columns the database filled in: the app only sets a phone
+        // alarm when is_active is in the reply.
+        $reminder->refresh();
+
         return response()->json($reminder, 201)->header('X-Overlap-Warning', $overlapWarning ?? '');
     }
 
