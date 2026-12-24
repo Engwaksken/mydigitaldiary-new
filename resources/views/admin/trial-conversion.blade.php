@@ -11,7 +11,7 @@
         </p>
     </div>
 
-    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-5">
         @foreach ($report['status'] as $label => $count)
             <div class="rounded-2xl border border-slate-200 bg-white p-4">
                 <div class="text-xs font-bold uppercase tracking-wide text-slate-500">{{ $label }}</div>
@@ -24,7 +24,13 @@
         <h2 class="text-sm font-black text-slate-900">Users whose trial is over, by how much they used it</h2>
         <p class="mt-1 text-xs text-slate-500">
             {{ number_format($report['paid']) }} of {{ number_format($report['trial_ended']) }} paid at some point
-            ({{ $report['trial_ended'] > 0 ? round($report['paid'] / $report['trial_ended'] * 100, 1) : 0 }}%). Items are everything saved in reminders, planner, notes, finance, goals, meetings, projects and health.
+            ({{ $report['trial_ended'] > 0 ? round($report['paid'] / $report['trial_ended'] * 100, 1) : 0 }}%). Items are everything saved in reminders, planner, notes, finance, goals, meetings, projects and health, except the "Drink water" reminder the app adds.
+        </p>
+        <p class="mt-1 text-xs text-slate-500">
+            Paid means a completed payment was recorded; free months and access given by an admin do not count.
+            @if ($report['never_verified'] > 0)
+                {{ number_format($report['never_verified']) }} more signed up but never verified their email or saved anything, so they are left out of this table.
+            @endif
         </p>
         <div class="mt-4 overflow-x-auto">
             <table class="w-full text-sm" data-testid="trial-buckets">

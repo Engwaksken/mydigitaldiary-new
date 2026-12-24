@@ -15,6 +15,11 @@ use Illuminate\Support\Facades\Schema;
  * users whose trial is over, how much did they actually use the diary,
  * and how many of each group paid. Plus the exit-survey reasons.
  *
+ * "Paid" means a completed payment was recorded for the user's plan. An
+ * expiry date alone is not proof: referral rewards and admins set one too.
+ * People who never verified their email could not get in, so they are
+ * counted apart instead of as "Never used it".
+ *
  * If most non-payers never really used the app, the fix is onboarding;
  * if heavy users still do not pay, it is price, payment or value.
  */
@@ -44,16 +49,19 @@ final class TrialConversionReport
      *     buckets: list<array{label: string, users: int, paid: int, rate: float}>,
      *     reasons: array<string, int>,
      *     trial_ended: int,
+     *     never_verified: int,
      *     paid: int
      * }
      */
     public function build(): array
     {
         $items = $this->itemsPerUser();
-        $status = ['Paying now' => 0, 'On trial' => 0, 'Free plan' => 0, 'Suspended' => 0];
+        $payers = $this->payingUserIds();
+        $status = ['Paying now' => 0, 'Free access' => 0, 'On trial' => 0, 'Free plan' => 0, 'Suspended' => 0];
         $buckets = array_fill_keys(array_keys(self::BUCKETS), ['users' => 0, 'paid' => 0]);
         $trialEnded = 0;
         $paidTotal = 0;
+        $neverVerified = 0;
 
         $users = User::query()->where('role', '!=', 'admin')->orderBy('id')->get();
 
@@ -62,12 +70,13 @@ final class TrialConversionReport
                 continue; // their plan belongs to the organization owner
             }
 
-            $paidEver = $this->hasEverPaid($user);
+            $paidEver = isset($payers[$user->id]);
+            $count = $items[$user->id] ?? 0;
 
             $status[match (true) {
                 $user->isSuspended() => 'Suspended',
                 $user->onTrial() => 'On trial',
-                $user->hasActiveAccess() => 'Paying now',
+                $user->hasActiveAccess() => $paidEver ? 'Paying now' : 'Free access',
                 default => 'Free plan',
             }]++;
 
@@ -76,9 +85,14 @@ final class TrialConversionReport
                 continue;
             }
 
+            if ($user->email_verified_at === null && $count === 0 && ! $paidEver) {
+                $neverVerified++;
+
+                continue;
+            }
+
             $trialEnded++;
             $paidTotal += $paidEver ? 1 : 0;
-            $count = $items[$user->id] ?? 0;
 
             foreach (self::BUCKETS as $label => [$min, $max]) {
                 if ($count >= $min && ($max === null || $count <= $max)) {
@@ -103,26 +117,46 @@ final class TrialConversionReport
             ),
             'reasons' => $this->surveyReasons(),
             'trial_ended' => $trialEnded,
+            'never_verified' => $neverVerified,
             'paid' => $paidTotal,
         ];
     }
 
-    private function hasEverPaid(User $user): bool
+    /**
+     * Users whose own plan was paid for, by them or by someone else. ioTec
+     * transactions are read too, as older ones have no payments row.
+     *
+     * @return array<int, true>
+     */
+    private function payingUserIds(): array
     {
-        if ($user->hasActiveAccess() && ! $user->onTrial()) {
-            return true;
+        $sources = [
+            'payments' => ['completed', 'paid', 'successful', 'success'],
+            'iotec_subscription_transactions' => ['success'],
+        ];
+        $ids = [];
+
+        foreach ($sources as $table => $statuses) {
+            if (! Schema::hasTable($table) || ! Schema::hasColumn($table, 'status')) {
+                continue;
+            }
+
+            $recipient = Schema::hasColumn($table, 'beneficiary_user_id')
+                ? 'COALESCE(beneficiary_user_id, user_id)'
+                : 'user_id';
+
+            $rows = DB::table($table)
+                ->whereIn(DB::raw('LOWER(status)'), $statuses)
+                ->where('amount', '>', 0)
+                ->selectRaw("DISTINCT {$recipient} as recipient_id")
+                ->pluck('recipient_id');
+
+            foreach ($rows as $id) {
+                $ids[(int) $id] = true;
+            }
         }
 
-        if ($user->subscription_expires_at !== null) {
-            return true;
-        }
-
-        return Schema::hasTable('payments')
-            && Schema::hasColumn('payments', 'status')
-            && DB::table('payments')
-                ->where('user_id', $user->id)
-                ->whereIn('status', ['completed', 'paid', 'successful', 'success'])
-                ->exists();
+        return $ids;
     }
 
     /** @return array<int, int> user id => items saved across the main modules */
@@ -138,6 +172,13 @@ final class TrialConversionReport
             $rows = DB::table($table)
                 ->select('user_id', DB::raw('COUNT(*) as total'))
                 ->whereNotNull('user_id')
+                // The app adds this reminder itself (see
+                // User::createDefaultHydrationReminder), so it is not usage.
+                ->when($table === 'reminders', fn ($query) => $query->where(
+                    fn ($own) => $own->where('title', '!=', 'Drink water')
+                        ->orWhereNull('module')
+                        ->orWhere('module', '!=', 'health')
+                ))
                 ->groupBy('user_id')
                 ->pluck('total', 'user_id');
 

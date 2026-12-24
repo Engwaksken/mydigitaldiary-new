@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\Expense;
 use App\Models\Feedback;
+use App\Models\IoTecSubscriptionTransaction;
 use App\Models\Note;
+use App\Models\Payment;
 use App\Models\Reminder;
 use App\Models\User;
 use App\Notifications\ReminderNotification;
@@ -16,6 +18,7 @@ use App\Services\TrialConversionReport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class FreePlanRetentionTest extends TestCase
@@ -215,5 +218,67 @@ class FreePlanRetentionTest extends TestCase
         $this->assertSame(1, $buckets['Never used it (0 items)']['users']);
         $this->assertSame(1, $buckets['Used it (10-49 items)']['users']);
         $this->assertSame(['It costs too much for me' => 1], $report['reasons']);
+    }
+
+    public function test_trial_conversion_counts_only_completed_payments_as_paid(): void
+    {
+        $payer = $this->expiredUser();
+        $gifted = $this->expiredUser(); // paid for by $payer
+        $pending = $this->expiredUser();
+        $this->expiredUser(['subscription_expires_at' => now()->subDay()]); // lapsed free month
+        User::factory()->create(['subscription_status' => 'active', 'subscription_expires_at' => now()->addMonth()]);
+        $iotec = $this->expiredUser();
+
+        $payment = ['method' => 'mobile_money', 'amount' => 10000, 'currency' => 'UGX'];
+        Payment::create($payment + ['user_id' => $payer->id, 'status' => 'completed', 'reference' => 'A']);
+        Payment::create($payment + ['user_id' => $payer->id, 'beneficiary_user_id' => $gifted->id, 'status' => 'completed', 'reference' => 'B']);
+        Payment::create($payment + ['user_id' => $pending->id, 'status' => 'pending', 'reference' => 'C']);
+        IoTecSubscriptionTransaction::create([
+            'user_id' => $iotec->id, 'external_id' => (string) Str::uuid(), 'payment_channel' => 'mobile_money',
+            'payer' => '0700000000', 'amount' => 10000, 'currency' => 'UGX', 'status' => 'success',
+        ]);
+
+        $report = app(TrialConversionReport::class)->build();
+
+        $this->assertSame(6, $report['trial_ended']);
+        $this->assertSame(3, $report['paid']);
+        $this->assertSame(0, $report['status']['Paying now']);
+        $this->assertSame(1, $report['status']['Free access']);
+    }
+
+    public function test_trial_conversion_sets_aside_accounts_that_never_got_in(): void
+    {
+        $this->expiredUser(['email_verified_at' => null]);
+        $usedBefore = $this->expiredUser(['email_verified_at' => null]);
+        Note::create(['user_id' => $usedBefore->id, 'title' => 'From before verification']);
+        $this->expiredUser();
+
+        $report = app(TrialConversionReport::class)->build();
+        $buckets = collect($report['buckets'])->keyBy('label');
+
+        $this->assertSame(1, $report['never_verified']);
+        $this->assertSame(2, $report['trial_ended']);
+        $this->assertSame(1, $buckets['Never used it (0 items)']['users']);
+        $this->assertSame(1, $buckets['Tried it (1-9 items)']['users']);
+
+        $this->actingAs(User::factory()->create(['role' => 'admin']))
+            ->get(route('admin.trial-conversion'))
+            ->assertOk()
+            ->assertSee('1 more signed up but never verified their email');
+    }
+
+    public function test_trial_conversion_ignores_the_automatic_water_reminder(): void
+    {
+        // As User::createDefaultHydrationReminder() makes it; its interval
+        // frequency is not in the test database's older column definition.
+        $idle = $this->expiredUser();
+        Reminder::create(['user_id' => $idle->id, 'title' => 'Drink water', 'module' => 'health', 'frequency' => 'daily', 'next_run_at' => now(), 'channel' => 'mail']);
+        $own = $this->expiredUser();
+        Reminder::create(['user_id' => $own->id, 'title' => 'Drink water', 'frequency' => 'once', 'next_run_at' => now(), 'channel' => 'database']);
+
+        $buckets = collect(app(TrialConversionReport::class)->build()['buckets'])->keyBy('label');
+
+        $this->assertSame(1, $buckets['Never used it (0 items)']['users']);
+        $this->assertSame(1, $buckets['Tried it (1-9 items)']['users']);
     }
 }
