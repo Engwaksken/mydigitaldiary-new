@@ -120,14 +120,14 @@
                             </form>
                         </td>
                         <td class="pm-dt-actions">
-                            <button type="button"
-                                    class="pm-dt-icon-btn"
-                                    title="Edit this day"
-                                    aria-controls="daily-food-inline-edit-{{ $entry->id }}"
-                                    onclick="document.getElementById('daily-food-inline-edit-{{ $entry->id }}').classList.toggle('hidden')">
-                                <i class="fa-solid fa-pen text-xs" aria-hidden="true"></i>
-                                <span class="sr-only">Edit {{ optional($entry->journal_date)->format('d M Y') }}</span>
-                            </button>
+                            <x-row-menu :label="optional($entry->journal_date)->format('d M Y')">
+                                <button type="button"
+                                        class="pm-dt-menu-item"
+                                        aria-controls="daily-food-inline-edit-{{ $entry->id }}"
+                                        onclick="document.getElementById('daily-food-inline-edit-{{ $entry->id }}').classList.toggle('hidden')">
+                                    <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit
+                                </button>
+                            </x-row-menu>
                         </td>
                     </tr>
                 @empty

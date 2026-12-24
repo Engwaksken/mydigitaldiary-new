@@ -39,10 +39,10 @@
               </td>
               <td class="pm-dt-aux" data-label="Expires">{{ optional($item->expires_at)->diffForHumans() }}</td>
               <td class="pm-dt-actions">
-                <div class="inline-flex items-center gap-1">
-                  <form method="POST" action="{{ route('account-data.restore',$item) }}">@csrf<button class="apple-btn apple-btn-small"><i class="fa-solid fa-rotate-left"></i> Restore</button></form>
-                  <form method="POST" action="{{ route('account-data.destroy',$item) }}" data-confirm="Permanently delete this item? This action cannot be undone." data-confirm-title="Delete permanently?" data-confirm-text="Delete">@csrf @method('DELETE')<button class="pm-dt-icon-btn text-rose-500" title="Delete permanently" aria-label="Delete {{ $item->label ?: 'item' }} permanently"><i class="fa-solid fa-trash text-xs" aria-hidden="true"></i></button></form>
-                </div>
+                <x-row-menu :label="$item->label ?: 'this item'">
+                  <form method="POST" action="{{ route('account-data.restore',$item) }}">@csrf<button class="pm-dt-menu-item"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Restore</button></form>
+                  <form method="POST" action="{{ route('account-data.destroy',$item) }}" data-confirm="Permanently delete this item? This action cannot be undone." data-confirm-title="Delete permanently?" data-confirm-text="Delete">@csrf @method('DELETE')<button class="pm-dt-menu-item is-danger"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete permanently</button></form>
+                </x-row-menu>
               </td>
             </tr>
           @endforeach

@@ -175,7 +175,6 @@
                             @endif
                         </td>
                         <td class="px-4 py-3 text-right whitespace-nowrap">
-                            <button type="button" onclick="document.getElementById('gateway-view-modal-{{ $gateway->id }}').showModal()" class="text-slate-500 hover:text-slate-800 mr-3" title="View gateway"><i class="fa-solid fa-eye"></i><span class="sr-only">View {{ $gateway->name }}</span></button>
                             <dialog id="gateway-view-modal-{{ $gateway->id }}" class="rounded-2xl p-0 pm-dialog-sm shadow-2xl backdrop:bg-slate-900/50 text-left">
                                 <div class="p-6">
                                     <div class="flex items-center justify-between mb-4"><h3 class="text-lg font-bold text-slate-800">{{ $gateway->name }}</h3><button type="button" onclick="this.closest('dialog').close()" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button></div>
@@ -187,25 +186,26 @@
                                     </dl>
                                 </div>
                             </dialog>
-                            @unless ($gateway->is_default)
-                                <form action="{{ route('admin.payment-gateways.set-default', $gateway->id) }}" method="POST" class="inline">
+                            <x-row-menu :label="$gateway->name">
+                                <button type="button" onclick="document.getElementById('gateway-view-modal-{{ $gateway->id }}').showModal()" class="pm-dt-menu-item"><i class="fa-solid fa-eye" aria-hidden="true"></i> View</button>
+                                @unless ($gateway->is_default)
+                                    <form action="{{ route('admin.payment-gateways.set-default', $gateway->id) }}" method="POST">
+                                        @csrf
+                                        <button type="submit" class="pm-dt-menu-item"><i class="fa-solid fa-star" aria-hidden="true"></i> Set as Default</button>
+                                    </form>
+                                @endunless
+                                <form action="{{ route('admin.payment-gateways.toggle', $gateway->id) }}" method="POST">
                                     @csrf
-                                    <button type="submit" class="text-[var(--brand-1)] hover:underline mr-3">Set as Default</button>
+                                    <button type="submit" class="pm-dt-menu-item"><i class="fa-solid fa-power-off" aria-hidden="true"></i> {{ $gateway->is_enabled ? 'Disable' : 'Enable' }}</button>
                                 </form>
-                            @endunless
-                            <form action="{{ route('admin.payment-gateways.toggle', $gateway->id) }}" method="POST" class="inline">
-                                @csrf
-                                <button type="submit" class="text-[var(--brand-1)] hover:underline mr-3">
-                                    {{ $gateway->is_enabled ? 'Disable' : 'Enable' }}
-                                </button>
-                            </form>
-                            <button type="button" onclick="document.getElementById('gateway-edit-modal-{{ $gateway->id }}').showModal()" class="text-[var(--brand-1)] hover:underline mr-3">Edit</button>
-                            <form action="{{ route('admin.payment-gateways.destroy', $gateway->id) }}" method="POST" class="inline"
-                                  data-confirm="Remove this payment gateway?" data-confirm-title="Delete payment gateway?" data-confirm-text="Delete">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="text-rose-600 hover:underline">Delete</button>
-                            </form>
+                                <button type="button" onclick="document.getElementById('gateway-edit-modal-{{ $gateway->id }}').showModal()" class="pm-dt-menu-item"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit</button>
+                                <form action="{{ route('admin.payment-gateways.destroy', $gateway->id) }}" method="POST"
+                                      data-confirm="Remove this payment gateway?" data-confirm-title="Delete payment gateway?" data-confirm-text="Delete">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="pm-dt-menu-item is-danger"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete</button>
+                                </form>
+                            </x-row-menu>
                         </td>
                     </tr>
                 @empty

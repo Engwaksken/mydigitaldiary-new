@@ -72,23 +72,19 @@
                             @endif
                         </td>
                         <td class="pm-dt-actions">
-                            <div class="inline-flex items-center gap-1">
+                            <x-row-menu :label="$credential->label">
                                 @unless ($credential->is_active)
-                                    <form action="{{ route('api-credentials.activate', $credential->id) }}" method="POST" class="inline">
+                                    <form action="{{ route('api-credentials.activate', $credential->id) }}" method="POST">
                                         @csrf
-                                        <button type="submit" class="pm-dt-icon-btn text-[var(--brand-1)]" title="Activate">
-                                            <i class="fa-solid fa-power-off text-xs" aria-hidden="true"></i>
-                                            <span class="sr-only">Activate {{ $credential->label }}</span>
-                                        </button>
+                                        <button type="submit" class="pm-dt-menu-item"><i class="fa-solid fa-power-off" aria-hidden="true"></i> Activate</button>
                                     </form>
                                 @endunless
                                 <button type="button"
                                         onclick="pmOpenApiCredentialDeleteModal({{ json_encode(route('api-credentials.destroy', $credential->id)) }}, {{ json_encode($credential->label) }})"
-                                        class="pm-dt-icon-btn text-rose-500" title="Delete">
-                                    <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
-                                    <span class="sr-only">Delete {{ $credential->label }}</span>
+                                        class="pm-dt-menu-item is-danger">
+                                    <i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete
                                 </button>
-                            </div>
+                            </x-row-menu>
                         </td>
                     </tr>
                 @empty

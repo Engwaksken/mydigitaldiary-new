@@ -335,27 +335,22 @@
                                             ) ?: '{}';
                                         @endphp
 
-                                        <div class="inline-flex items-center gap-1">
+                                        <x-row-menu :label="'contribution to '.$contributionGoalName">
                                             <button type="button"
-                                                    class="pm-dt-icon-btn text-blue-700"
+                                                    class="pm-dt-menu-item"
                                                     data-contribution="{{ e($editContributionJson) }}"
-                                                    onclick="editContributionFromButton(this)"
-                                                    title="Edit"
-                                                    aria-label="Edit contribution to {{ $contributionGoalName }}">
-                                                <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                                                    onclick="editContributionFromButton(this)">
+                                                <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit
                                             </button>
-
                                             <button type="submit"
                                                     form="deleteContribution{{ $contribution->id }}"
                                                     data-confirm-click="Delete this contribution?"
                                                     data-confirm-title="Delete contribution?"
                                                     data-confirm-text="Delete"
-                                                    class="pm-dt-icon-btn text-rose-700"
-                                                    title="Delete"
-                                                    aria-label="Delete contribution to {{ $contributionGoalName }}">
-                                                <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                                                    class="pm-dt-menu-item is-danger">
+                                                <i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete
                                             </button>
-                                        </div>
+                                        </x-row-menu>
                                     </td>
                                 </tr>
                             @endforeach

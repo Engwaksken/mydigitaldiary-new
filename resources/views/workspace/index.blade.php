@@ -75,11 +75,11 @@
  <div class="ws-grid">
  @forelse($files as $file)
   <article class="min-w-0 rounded-xl border p-3">
-   <div class="flex min-w-0 items-center gap-3"><i class="fa-solid fa-file text-xl text-emerald-600"></i><div class="min-w-0"><p class="file-name font-bold" title="{{ $file->original_name }}">{{ $file->original_name }}</p><p class="truncate text-xs text-slate-500">{{ $file->human_size }} · {{ $file->uploader?->name ?? 'Member' }}</p></div></div>
-   <div class="mt-3 flex flex-wrap gap-2"><a href="{{ route('workspace.files.download',$file) }}" class="rounded-lg border px-3 py-1.5 text-xs font-bold">Download</a>
+   <div class="flex min-w-0 items-center gap-3"><i class="fa-solid fa-file text-xl text-emerald-600"></i><div class="min-w-0"><p class="file-name font-bold" title="{{ $file->original_name }}">{{ $file->original_name }}</p><p class="truncate text-xs text-slate-500">{{ $file->human_size }} · {{ $file->uploader?->name ?? 'Member' }}</p></div>
+   <x-row-menu class="ml-auto" :label="$file->original_name"><a href="{{ route('workspace.files.download',$file) }}" class="pm-dt-menu-item"><i class="fa-solid fa-download" aria-hidden="true"></i> Download</a>
    @if((int)$file->uploaded_by_user_id===(int)auth()->id() || in_array($role,['owner','admin','administrator','manager'],true))
-    <form method="POST" action="{{ route('workspace.files.destroy',$file) }}">@csrf @method('DELETE')<button class="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-600">Delete</button></form>
-   @endif</div>
+    <form method="POST" action="{{ route('workspace.files.destroy',$file) }}">@csrf @method('DELETE')<button class="pm-dt-menu-item is-danger"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete</button></form>
+   @endif</x-row-menu></div>
   </article>
  @empty <p class="text-sm text-slate-500">No team files yet.</p> @endforelse
  </div>

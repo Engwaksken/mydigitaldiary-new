@@ -115,23 +115,25 @@
                             <button class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold">Save Role</button>
                         </form>
 
-                        @if($memberStatus === 'suspended')
-                            <form method="POST" action="{{ route('workspace.members.activate', $member->membership_id) }}">
-                                @csrf
-                                <button class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white">Activate</button>
-                            </form>
-                        @else
-                            <form method="POST" action="{{ route('workspace.members.suspend', $member->membership_id) }}">
-                                @csrf
-                                <button class="rounded-lg bg-amber-500 px-3 py-2 text-xs font-bold text-white">Suspend</button>
-                            </form>
-                        @endif
+                        <x-row-menu :label="$member->name ?? 'this member'">
+                            @if($memberStatus === 'suspended')
+                                <form method="POST" action="{{ route('workspace.members.activate', $member->membership_id) }}">
+                                    @csrf
+                                    <button class="pm-dt-menu-item"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Activate</button>
+                                </form>
+                            @else
+                                <form method="POST" action="{{ route('workspace.members.suspend', $member->membership_id) }}">
+                                    @csrf
+                                    <button class="pm-dt-menu-item"><i class="fa-solid fa-ban" aria-hidden="true"></i> Suspend</button>
+                                </form>
+                            @endif
 
-                        <form method="POST" action="{{ route('workspace.members.remove', $member->membership_id) }}"
-                              onsubmit="return confirm('Remove this member from the workspace? Their personal diary will not be deleted.')">
-                            @csrf @method('DELETE')
-                            <button class="rounded-lg bg-rose-600 px-3 py-2 text-xs font-bold text-white">Remove</button>
-                        </form>
+                            <form method="POST" action="{{ route('workspace.members.remove', $member->membership_id) }}"
+                                  onsubmit="return confirm('Remove this member from the workspace? Their personal diary will not be deleted.')">
+                                @csrf @method('DELETE')
+                                <button class="pm-dt-menu-item is-danger"><i class="fa-solid fa-user-minus" aria-hidden="true"></i> Remove</button>
+                            </form>
+                        </x-row-menu>
                     </div>
                 @endunless
             </article>

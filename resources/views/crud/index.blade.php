@@ -360,33 +360,25 @@
                             </div>
                         </div>
 
-                        <div class="flex items-center gap-2 shrink-0">
+                        <x-row-menu :label="$item->name">
                             <button type="button"
                                     onclick='openCrudViewModal({{ json_encode($rowValues) }}, {{ $item->id }}, true)'
-                                    class="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-slate-800 hover:bg-slate-50"
-                                    title="View savings goal"
-                                    aria-label="View {{ $item->name }}">
-                                <i class="fa-solid fa-eye text-xs"></i>
+                                    class="pm-dt-menu-item">
+                                <i class="fa-solid fa-eye" aria-hidden="true"></i> View details
                             </button>
-
                             @if (auth()->user()->hasActiveAccess())
                                 <button type="button"
                                         onclick='openCrudEditModal({{ json_encode(route($routeName . '.update', $item->id)) }}, {{ json_encode($rowValues) }})'
-                                        class="w-8 h-8 rounded-lg border border-emerald-100 bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
-                                        title="Edit savings goal"
-                                        aria-label="Edit {{ $item->name }}">
-                                    <i class="fa-solid fa-pen-to-square text-xs"></i>
+                                        class="pm-dt-menu-item">
+                                    <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit
                                 </button>
-
                                 <button type="button"
                                         onclick='openCrudDeleteModal({{ json_encode(route($routeName . '.destroy', $item->id)) }}, {{ json_encode($item->name) }})'
-                                        class="w-8 h-8 rounded-lg border border-rose-100 bg-rose-50 text-rose-500 hover:bg-rose-100"
-                                        title="Delete savings goal"
-                                        aria-label="Delete {{ $item->name }}">
-                                    <i class="fa-solid fa-trash-can text-xs"></i>
+                                        class="pm-dt-menu-item is-danger">
+                                    <i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete
                                 </button>
                             @endif
-                        </div>
+                        </x-row-menu>
                     </div>
 
                     <div class="grid grid-cols-2 gap-3 mt-5">
@@ -486,11 +478,13 @@
                             @if ($pmHasBulkDelete)
                                 <input type="checkbox" name="ids[]" value="{{ $item->id }}" form="pm-crud-bulk-delete-form" onchange="pmUpdateCrudBulkBar()" class="pm-crud-row-checkbox rounded border-slate-400 text-[var(--brand-1)] focus:ring-[var(--brand-2)]" aria-label="Select {{ $item->title }}">
                             @endif
-                            <button type="button" onclick='openCrudViewModal({{ json_encode($rowValues) }}, {{ $item->id }}, true)' class="grid h-9 w-9 place-items-center rounded-xl bg-white/70 text-slate-700 hover:bg-white" aria-label="View {{ $item->title }}" title="View note"><i class="fa-solid fa-eye"></i></button>
-                            @if (auth()->user()->hasActiveAccess())
-                                <button type="button" onclick='openCrudEditModal({{ json_encode(route($routeName . '.update', $item->id)) }}, {{ json_encode($rowValues) }})' class="grid h-9 w-9 place-items-center rounded-xl bg-white/70 text-slate-700 hover:bg-white" aria-label="Edit {{ $item->title }}" title="Edit note"><i class="fa-solid fa-pen-to-square"></i></button>
-                                <button type="button" onclick='openCrudDeleteModal({{ json_encode(route($routeName . '.destroy', $item->id)) }}, {{ json_encode($item->title) }})' class="grid h-9 w-9 place-items-center rounded-xl bg-white/70 text-rose-700 hover:bg-white" aria-label="Delete {{ $item->title }}" title="Delete note"><i class="fa-solid fa-trash-can"></i></button>
-                            @endif
+                            <x-row-menu :label="$item->title">
+                                <button type="button" onclick='openCrudViewModal({{ json_encode($rowValues) }}, {{ $item->id }}, true)' class="pm-dt-menu-item"><i class="fa-solid fa-eye" aria-hidden="true"></i> View note</button>
+                                @if (auth()->user()->hasActiveAccess())
+                                    <button type="button" onclick='openCrudEditModal({{ json_encode(route($routeName . '.update', $item->id)) }}, {{ json_encode($rowValues) }})' class="pm-dt-menu-item"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit</button>
+                                    <button type="button" onclick='openCrudDeleteModal({{ json_encode(route($routeName . '.destroy', $item->id)) }}, {{ json_encode($item->title) }})' class="pm-dt-menu-item is-danger"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete</button>
+                                @endif
+                            </x-row-menu>
                         </div>
                     </div>
                     @if (filled($item->content))
@@ -721,33 +715,6 @@
                                     </label>
                                 </form>
                             @endif
-                            @if ($routeName === 'meetings' && $pmIsOwner)
-                                <a href="{{ route('meetings.notes', $item->id) }}#record-meeting"
-                                   class="pm-dt-icon-btn"
-                                   title="Record meeting"
-                                   aria-label="Record meeting: {{ $rowLabel }}">
-                                    <i class="fa-solid fa-microphone text-xs" aria-hidden="true"></i>
-                                    <span class="sr-only">Record meeting</span>
-                                </a>
-                            @endif
-                            @if ($pmIsOwner && auth()->user()->hasActiveAccess())
-                                <button type="button"
-                                        onclick='openCrudEditModal({{ json_encode(route($routeName . '.update', $item->id)) }}, {{ json_encode($rowValues) }})'
-                                        class="pm-dt-icon-btn pm-dt-desktop-only"
-                                        title="Edit {{ $rowLabel }}">
-                                    <i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i>
-                                    <span class="sr-only">Edit {{ $rowLabel }}</span>
-                                </button>
-                            @endif
-                            @if ($routeName === 'personal-goals' && $pmIsOwner && auth()->user()->hasActiveAccess())
-                                <button type="button"
-                                        onclick='openCrudDeleteModal({{ json_encode(route('personal-goals.destroy', $item->id)) }}, {{ json_encode($rowLabel) }})'
-                                        class="pm-dt-icon-btn text-rose-500"
-                                        title="Delete {{ $rowLabel }}">
-                                    <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
-                                    <span class="sr-only">Delete {{ $rowLabel }}</span>
-                                </button>
-                            @endif
                             @if ($pmIsOwner || $routeName === 'meetings')
                                 <details class="pm-dt-menu">
                                     <summary class="pm-dt-icon-btn" title="More actions">
@@ -760,6 +727,11 @@
                                                 class="pm-dt-menu-item">
                                             <i class="fa-solid fa-eye" aria-hidden="true"></i> View details
                                         </button>
+                                        @if ($routeName === 'meetings' && $pmIsOwner)
+                                            <a href="{{ route('meetings.notes', $item->id) }}#record-meeting" class="pm-dt-menu-item">
+                                                <i class="fa-solid fa-microphone" aria-hidden="true"></i> Record meeting
+                                            </a>
+                                        @endif
                                         @if ($pmIsOwner)
                                             @if (auth()->user()->hasActiveAccess())
                                                 <button type="button"

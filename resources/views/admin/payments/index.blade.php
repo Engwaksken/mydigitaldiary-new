@@ -193,13 +193,14 @@
                         <td class="px-4 py-3">{{ $payment->created_at->format('Y-m-d H:i') }}</td>
                         <td class="px-4 py-3 text-right whitespace-nowrap">
                             @if ($payment->status === 'pending' && $payment->method !== 'card')
-                                <form action="{{ route('admin.payments.approve', $payment->id) }}" method="POST" class="inline"
-                                      data-confirm="Approve this payment and activate the subscription?" data-confirm-title="Approve payment?" data-confirm-text="Approve" data-confirm-danger="false">
-                                    @csrf
-                                    <button type="submit" class="text-emerald-700 hover:underline mr-3">Approve</button>
-                                </form>
-                                <button type="button" onclick="document.getElementById('reject-modal-{{ $payment->id }}').showModal()"
-                                        class="text-rose-600 hover:underline">Reject</button>
+                                <x-row-menu label="this payment">
+                                    <form action="{{ route('admin.payments.approve', $payment->id) }}" method="POST"
+                                          data-confirm="Approve this payment and activate the subscription?" data-confirm-title="Approve payment?" data-confirm-text="Approve" data-confirm-danger="false">
+                                        @csrf
+                                        <button type="submit" class="pm-dt-menu-item"><i class="fa-solid fa-check" aria-hidden="true"></i> Approve</button>
+                                    </form>
+                                    <button type="button" onclick="document.getElementById('reject-modal-{{ $payment->id }}').showModal()" class="pm-dt-menu-item is-danger"><i class="fa-solid fa-xmark" aria-hidden="true"></i> Reject</button>
+                                </x-row-menu>
 
                                 <dialog id="reject-modal-{{ $payment->id }}" class="rounded-lg p-6 max-w-sm backdrop:bg-black/40">
                                     <h2 class="text-lg font-bold mb-2">Reject payment?</h2>

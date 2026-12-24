@@ -48,7 +48,7 @@ class MeetingsTableTest extends TestCase
         $this->assertStringNotContainsString('href="' . e($url) . '"', $html);
     }
 
-    public function test_owner_rows_have_a_record_meeting_icon(): void
+    public function test_owner_rows_have_record_meeting_in_the_row_menu(): void
     {
         $user = $this->subscriber();
         $meeting = Meeting::create([
@@ -62,7 +62,8 @@ class MeetingsTableTest extends TestCase
             ->get(route('meetings.index'))
             ->assertOk()
             ->assertSee(route('meetings.notes', $meeting->id) . '#record-meeting', false)
-            ->assertSee('title="Record meeting"', false);
+            ->assertSee('Record meeting', false)
+            ->assertDontSee('title="Record meeting"', false);
     }
 
     public function test_only_past_due_meetings_get_the_complete_checkbox(): void

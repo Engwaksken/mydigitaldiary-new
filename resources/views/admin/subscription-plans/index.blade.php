@@ -86,22 +86,19 @@
                         </td>
                         @if ($canManagePlans)
                         <td class="px-4 py-3 text-right whitespace-nowrap">
-                            <form action="{{ route('admin.subscription-plans.toggle', $plan->id) }}" method="POST" class="inline">
-                                @csrf
-                                <button type="submit" class="text-[var(--brand-1)] hover:underline mr-3">
-                                    {{ $plan->is_enabled ? 'Disable' : 'Enable' }}
-                                </button>
-                            </form>
-                            <a href="{{ route('admin.subscription-plans.edit', $plan->id) }}"
-                               class="text-[var(--brand-1)] hover:underline mr-3">
-                                Edit
-                            </a>
-                            <form action="{{ route('admin.subscription-plans.destroy', $plan->id) }}" method="POST" class="inline"
-                                  data-confirm="Remove this subscription plan?" data-confirm-title="Delete subscription plan?" data-confirm-text="Delete">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="text-rose-600 hover:underline">Delete</button>
-                            </form>
+                            <x-row-menu :label="$plan->name">
+                                <form action="{{ route('admin.subscription-plans.toggle', $plan->id) }}" method="POST">
+                                    @csrf
+                                    <button type="submit" class="pm-dt-menu-item"><i class="fa-solid fa-power-off" aria-hidden="true"></i> {{ $plan->is_enabled ? 'Disable' : 'Enable' }}</button>
+                                </form>
+                                <a href="{{ route('admin.subscription-plans.edit', $plan->id) }}" class="pm-dt-menu-item"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit</a>
+                                <form action="{{ route('admin.subscription-plans.destroy', $plan->id) }}" method="POST"
+                                      data-confirm="Remove this subscription plan?" data-confirm-title="Delete subscription plan?" data-confirm-text="Delete">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="pm-dt-menu-item is-danger"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete</button>
+                                </form>
+                            </x-row-menu>
                         </td>
                         @endif
                     </tr>

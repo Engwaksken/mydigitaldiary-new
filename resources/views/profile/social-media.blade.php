@@ -83,10 +83,10 @@
                                     <td class="px-4 py-3"><span class="rounded-full px-2 py-1 text-[11px] font-bold {{ $active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500' }}">{{ $active ? 'Active' : 'Inactive' }}</span></td>
                                     <td class="px-4 py-3 text-xs font-bold {{ $auto ? 'text-sky-700' : 'text-slate-400' }}">{{ $auto ? 'Automatic' : 'Manual' }}</td>
                                     <td class="px-4 py-3 text-right">
-                                        <div class="inline-flex items-center gap-1">
+                                        <x-row-menu :label="$account->account_name ?? 'this account'">
                                             <button
                                                 type="button"
-                                                class="rounded-lg px-3 py-2 text-xs font-bold text-teal-700 hover:bg-teal-50"
+                                                class="pm-dt-menu-item"
                                                 data-edit-social-account
                                                 data-id="{{ $account->id }}"
                                                 data-platform="{{ $platform }}"
@@ -95,18 +95,18 @@
                                                 data-active="{{ $active ? '1' : '0' }}"
                                                 data-auto-publish="{{ $auto ? '1' : '0' }}"
                                             >
-                                                <i class="fa-solid fa-pen-to-square mr-1"></i>
+                                                <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
                                                 Edit
                                             </button>
 
-                                            <form method="POST" action="{{ route('profile.social-media.accounts.destroy', $account->id) }}" class="inline" data-confirm="Remove this social media account?" data-confirm-title="Remove social media account" data-confirm-text="Remove">
+                                            <form method="POST" action="{{ route('profile.social-media.accounts.destroy', $account->id) }}" data-confirm="Remove this social media account?" data-confirm-title="Remove social media account" data-confirm-text="Remove">
                                                 @csrf
                                                 @method('DELETE')
-                                                <button type="submit" class="rounded-lg px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50">
+                                                <button type="submit" class="pm-dt-menu-item is-danger"><i class="fa-solid fa-trash-can" aria-hidden="true"></i>
                                                     Remove
                                                 </button>
                                             </form>
-                                        </div>
+                                        </x-row-menu>
                                     </td>
                                 </tr>
                             @empty

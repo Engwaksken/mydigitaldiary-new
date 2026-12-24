@@ -18,13 +18,15 @@
             <div class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700">
                 @include('personal-goals._done-checkbox', ['label' => 'Completed'])
             </div>
-            <a href="{{ route('personal-goals.index', ['module'=>$goal->module]) }}" class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700">Edit goal</a>
-            <form method="POST" action="{{ route('personal-goals.destroy', $goal) }}" onsubmit="return confirm('Delete this goal with its milestones, check-ins and reflections?')">
-                @csrf
-                @method('DELETE')
-                <input type="hidden" name="from_goal_page" value="1">
-                <button class="px-4 py-2 rounded-xl border border-rose-200 bg-white text-sm font-semibold text-rose-600"><i class="fa-regular fa-trash-can mr-1" aria-hidden="true"></i>Delete</button>
-            </form>
+            <x-row-menu :label="$goal->title">
+                <a href="{{ route('personal-goals.index', ['module'=>$goal->module]) }}" class="pm-dt-menu-item"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit goal</a>
+                <form method="POST" action="{{ route('personal-goals.destroy', $goal) }}" onsubmit="return confirm('Delete this goal with its milestones, check-ins and reflections?')">
+                    @csrf
+                    @method('DELETE')
+                    <input type="hidden" name="from_goal_page" value="1">
+                    <button class="pm-dt-menu-item is-danger"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete</button>
+                </form>
+            </x-row-menu>
         </div>
     </div>
 
@@ -143,7 +145,7 @@
                     @if($reflection->what_worked)<p class="text-xs text-emerald-700 mt-1"><strong>Worked:</strong> {{ $reflection->what_worked }}</p>@endif
                     @if($reflection->challenges)<p class="text-xs text-amber-700 mt-1"><strong>Difficult:</strong> {{ $reflection->challenges }}</p>@endif
                 </div>
-                <form method="POST" action="{{ route('personal-goals.reflections.destroy',[$goal,$reflection]) }}" class="flex-none">@csrf @method('DELETE')<button class="w-8 h-8 rounded-lg text-rose-500 hover:bg-rose-50" title="Delete reflection"><i class="fa-regular fa-trash-can"></i></button></form>
+                <x-row-menu label="this reflection"><form method="POST" action="{{ route('personal-goals.reflections.destroy',[$goal,$reflection]) }}">@csrf @method('DELETE')<button class="pm-dt-menu-item is-danger"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete</button></form></x-row-menu>
             </div>
             @endforeach
         </div>
@@ -169,7 +171,7 @@
                         @if($milestone->weight)<span>{{ $milestone->weight }}% weight</span>@endif
                     </div>
                 </div>
-                <form method="POST" action="{{ route('personal-goals.milestones.destroy', [$goal,$milestone]) }}">@csrf @method('DELETE')<button class="w-8 h-8 rounded-lg text-rose-500 hover:bg-rose-50" title="Delete milestone"><i class="fa-regular fa-trash-can"></i></button></form>
+                <x-row-menu :label="$milestone->title"><form method="POST" action="{{ route('personal-goals.milestones.destroy', [$goal,$milestone]) }}">@csrf @method('DELETE')<button class="pm-dt-menu-item is-danger"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete</button></form></x-row-menu>
             </div>
             @empty
             <div class="p-6 text-center text-sm text-slate-500">No milestones yet. Add the first checkpoint below.</div>

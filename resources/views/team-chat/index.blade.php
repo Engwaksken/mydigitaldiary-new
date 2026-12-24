@@ -67,15 +67,18 @@
             </div>
 
             @if($canManage && !$conversation->is_general)
-                <form
-                    method="POST"
-                    action="{{ route('team-chat.archive', $conversation) }}"
-                >
-                    @csrf
-                    <button class="apple-btn rounded-xl px-3 py-2 text-xs font-bold">
-                        Archive
-                    </button>
-                </form>
+                <x-row-menu label="this conversation">
+                    <form
+                        method="POST"
+                        action="{{ route('team-chat.archive', $conversation) }}"
+                    >
+                        @csrf
+                        <button class="pm-dt-menu-item">
+                            <i class="fa-solid fa-box-archive" aria-hidden="true"></i>
+                            Archive
+                        </button>
+                    </form>
+                </x-row-menu>
             @endif
         </header>
 
@@ -174,27 +177,30 @@
                                     </form>
                                 @endforeach
 
-                                <button
-                                    type="button"
-                                    class="ml-1 text-xs font-bold text-slate-500 hover:text-teal-700"
-                                    onclick="setReply({{ $message->id }}, @json($message->user?->name ?? 'Member'), @json(\Illuminate\Support\Str::limit($message->body, 90)))"
-                                >
-                                    Reply
-                                </button>
-
-                                @if($canManage || (int) $message->user_id === (int) auth()->id())
-                                    <form
-                                        method="POST"
-                                        action="{{ route('team-chat.messages.destroy', $message) }}"
-                                        onsubmit="return confirm('Delete this message?')"
+                                <x-row-menu label="this message">
+                                    <button
+                                        type="button"
+                                        class="pm-dt-menu-item"
+                                        onclick="setReply({{ $message->id }}, @json($message->user?->name ?? 'Member'), @json(\Illuminate\Support\Str::limit($message->body, 90)))"
                                     >
-                                        @csrf
-                                        @method('DELETE')
-                                        <button class="text-xs font-bold text-rose-600">
-                                            Delete
-                                        </button>
-                                    </form>
-                                @endif
+                                        <i class="fa-solid fa-reply" aria-hidden="true"></i> Reply
+                                    </button>
+
+                                    @if($canManage || (int) $message->user_id === (int) auth()->id())
+                                        <form
+                                            method="POST"
+                                            action="{{ route('team-chat.messages.destroy', $message) }}"
+                                            onsubmit="return confirm('Delete this message?')"
+                                        >
+                                            @csrf
+                                            @method('DELETE')
+                                            <button class="pm-dt-menu-item is-danger">
+                                                <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
+                                                Delete
+                                            </button>
+                                        </form>
+                                    @endif
+                                </x-row-menu>
                             </div>
                         </div>
                     </div>

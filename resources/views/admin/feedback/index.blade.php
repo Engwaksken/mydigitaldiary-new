@@ -56,6 +56,14 @@
                     <span class="text-xs font-medium px-2.5 py-1 rounded-full whitespace-nowrap {{ $badgeColor }}">
                         {{ ucfirst($item->status) }}
                     </span>
+                    <x-row-menu :label="$item->subject">
+                        <form method="POST" action="{{ route('admin.feedback.destroy', $item->id) }}"
+                              data-confirm="Remove this feedback? This action cannot be undone." data-confirm-title="Delete feedback?" data-confirm-text="Delete">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="pm-dt-menu-item is-danger"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete</button>
+                        </form>
+                    </x-row-menu>
                 </div>
 
                 <p class="text-sm text-slate-600 whitespace-pre-line mb-4">{{ $item->message }}</p>
@@ -81,12 +89,6 @@
                             Save
                         </button>
                     </div>
-                </form>
-                <form method="POST" action="{{ route('admin.feedback.destroy', $item->id) }}" class="mt-2"
-                      data-confirm="Remove this feedback? This action cannot be undone." data-confirm-title="Delete feedback?" data-confirm-text="Delete">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="text-xs text-rose-500 hover:underline">Remove</button>
                 </form>
             </div>
         @empty

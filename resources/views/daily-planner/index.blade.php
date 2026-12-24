@@ -901,12 +901,9 @@
                                             <span class="dp-primary-text">{{ $pastPercent }}%</span>
                                         </td>
                                         <td class="pm-dt-actions">
-                                            <a href="{{ $pastUrl }}"
-                                               class="pm-dt-icon-btn dp-primary-text"
-                                               title="View tasks"
-                                               aria-label="View tasks for {{ $past->plan_date->format('D, d M Y') }}">
-                                                <i class="fa-regular fa-eye" aria-hidden="true"></i>
-                                            </a>
+                                            <x-row-menu :label="$past->plan_date->format('D, d M Y')">
+                                                <a href="{{ $pastUrl }}" class="pm-dt-menu-item"><i class="fa-solid fa-eye" aria-hidden="true"></i> View tasks</a>
+                                            </x-row-menu>
                                         </td>
                                     </tr>
                                 @endforeach

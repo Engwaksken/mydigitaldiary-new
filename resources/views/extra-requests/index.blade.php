@@ -63,9 +63,9 @@
                             </td>
                             <td class="pm-dt-num">{{ number_format($req->amount, 2) }} {{ $req->currency }}</td>
                             <td class="pm-dt-actions">
-                                <a href="{{ route('extra-requests.show', $req) }}" class="pm-dt-icon-btn" title="View request" aria-label="View request #{{ $req->id }}">
-                                    <i class="fa-solid fa-eye text-xs" aria-hidden="true"></i>
-                                </a>
+                                <x-row-menu :label="'request #'.$req->id">
+                                    <a href="{{ route('extra-requests.show', $req) }}" class="pm-dt-menu-item"><i class="fa-solid fa-eye" aria-hidden="true"></i> View request</a>
+                                </x-row-menu>
                             </td>
                         </tr>
                     @endforeach

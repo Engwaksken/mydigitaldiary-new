@@ -457,20 +457,18 @@
                             </td>
 
                             <td class="pm-dt-actions">
-                                <button type="button"
-                                        class="js-edit-social-post pm-dt-icon-btn"
-                                        data-post="{{ $encodedEditPayload }}"
-                                        title="Edit post"
-                                        aria-label="Edit {{ $post->title }}">
-                                    <i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i>
-                                </button>
-
-                                @if($status !== 'published')
-                                    <details class="pm-dt-menu">
+                                <details class="pm-dt-menu">
                                         <summary class="pm-dt-icon-btn" title="More actions" aria-label="More actions for {{ $post->title }}">
                                             <i class="fa-solid fa-ellipsis-vertical text-xs" aria-hidden="true"></i>
                                         </summary>
                                         <div class="pm-dt-menu-list">
+                                            <button type="button"
+                                                    class="js-edit-social-post pm-dt-menu-item"
+                                                    data-post="{{ $encodedEditPayload }}">
+                                                <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>Edit
+                                            </button>
+
+                                            @if($status !== 'published')
                                             <button type="button"
                                                     class="js-post-now pm-dt-menu-item"
                                                     data-post="{{ $sharePayload }}"
@@ -486,9 +484,9 @@
                                                     <i class="fa-solid fa-circle-check" aria-hidden="true"></i>Mark posted
                                                 </button>
                                             </form>
+                                            @endif
                                         </div>
-                                    </details>
-                                @endif
+                                </details>
                             </td>
                         </tr>
                     @empty

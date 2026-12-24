@@ -67,15 +67,17 @@
                         <div class="border border-slate-200 rounded-lg p-4 flex flex-col items-center gap-3">
                             <img src="{{ $signature->dataUri() ?: $signature->url() }}" alt="{{ $signature->displayLabel() }}"
                                  class="h-16 w-full object-contain bg-white">
-                            <p class="text-sm font-medium text-slate-700 truncate w-full text-center">{{ $signature->displayLabel() }}</p>
-                            <form method="POST" action="{{ route('signature.signatures.destroy', $signature->id) }}"
-                                  data-confirm="Remove this signature? This action cannot be undone." data-confirm-title="Delete signature?" data-confirm-text="Delete">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="text-xs text-rose-500 hover:underline">
-                                    <i class="fa-solid fa-trash-can" aria-hidden="true"></i> Remove
-                                </button>
-                            </form>
+                            <div class="flex w-full items-center gap-2">
+                                <p class="min-w-0 flex-1 truncate text-center text-sm font-medium text-slate-700">{{ $signature->displayLabel() }}</p>
+                                <x-row-menu :label="$signature->displayLabel()">
+                                    <form method="POST" action="{{ route('signature.signatures.destroy', $signature->id) }}"
+                                          data-confirm="Remove this signature? This action cannot be undone." data-confirm-title="Delete signature?" data-confirm-text="Delete">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="pm-dt-menu-item is-danger"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete</button>
+                                    </form>
+                                </x-row-menu>
+                            </div>
                         </div>
                     @endforeach
                 </div>
@@ -385,7 +387,7 @@
                             <th scope="col" class="px-4 py-3 min-w-[150px] font-semibold text-slate-500 text-xs uppercase tracking-wide whitespace-nowrap">Signatures Placed</th>
                             <th scope="col" class="px-4 py-3 min-w-[90px] font-semibold text-slate-500 text-xs uppercase tracking-wide whitespace-nowrap">Pages</th>
                             <th scope="col" class="px-4 py-3 min-w-[150px] font-semibold text-slate-500 text-xs uppercase tracking-wide whitespace-nowrap">Date</th>
-                            <th scope="col" class="px-4 py-3 min-w-[220px] whitespace-nowrap"><span class="sr-only">Actions</span></th>
+                            <th scope="col" class="px-4 py-3 whitespace-nowrap"><span class="sr-only">Actions</span></th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -415,23 +417,25 @@
                                 <td class="px-4 py-3 align-top whitespace-nowrap">{{ $doc->placements->pluck('page_number')->unique()->sort()->implode(', ') ?: '-' }}</td>
                                 <td class="px-4 py-3 align-top whitespace-nowrap">{{ $doc->signed_at?->format('Y-m-d H:i') ?? $doc->created_at->format('Y-m-d H:i') }}</td>
                                 <td class="px-4 py-3 align-top text-right whitespace-nowrap">
-                                    <a href="{{ route('signature.documents.view', $doc->id) }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-[var(--brand-1)] hover:underline mr-3">
-                                        <i class="fa-solid fa-eye" aria-hidden="true"></i> View
-                                    </a>
-                                    <a href="{{ route('signature.documents.download', $doc->id) }}" class="inline-flex items-center gap-1 text-[var(--brand-1)] hover:underline mr-3">
-                                        <i class="fa-solid fa-download" aria-hidden="true"></i> Download
-                                    </a>
-                                    <a href="mailto:?subject={{ urlencode('Signed document: ' . $doc->original_filename) }}&body={{ urlencode('Here is the document: ' . \Illuminate\Support\Facades\URL::temporarySignedRoute('signature.documents.shared', now()->addDays(30), ['signedDocument' => $doc->id])) }}" class="inline-flex items-center text-[var(--brand-1)] hover:underline mr-3" aria-label="Email document">
-                                        <i class="fa-solid fa-envelope" aria-hidden="true"></i>
-                                    </a>
-                                    <a href="https://wa.me/?text={{ urlencode($doc->original_filename . ': ' . \Illuminate\Support\Facades\URL::temporarySignedRoute('signature.documents.shared', now()->addDays(30), ['signedDocument' => $doc->id])) }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center text-[var(--brand-1)] hover:underline mr-3" aria-label="Share on WhatsApp">
-                                        <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
-                                    </a>
-                                    <form action="{{ route('signature.documents.destroy', $doc->id) }}" method="POST" class="inline" data-confirm="Remove this signed document? This action cannot be undone." data-confirm-title="Delete document?" data-confirm-text="Delete">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="text-rose-600 hover:underline">Remove</button>
-                                    </form>
+                                    <x-row-menu :label="$doc->original_filename">
+                                        <a href="{{ route('signature.documents.view', $doc->id) }}" target="_blank" rel="noopener" class="pm-dt-menu-item">
+                                            <i class="fa-solid fa-eye" aria-hidden="true"></i> View
+                                        </a>
+                                        <a href="{{ route('signature.documents.download', $doc->id) }}" class="pm-dt-menu-item">
+                                            <i class="fa-solid fa-download" aria-hidden="true"></i> Download
+                                        </a>
+                                        <a href="mailto:?subject={{ urlencode('Signed document: ' . $doc->original_filename) }}&body={{ urlencode('Here is the document: ' . \Illuminate\Support\Facades\URL::temporarySignedRoute('signature.documents.shared', now()->addDays(30), ['signedDocument' => $doc->id])) }}" class="pm-dt-menu-item">
+                                            <i class="fa-solid fa-envelope" aria-hidden="true"></i> Email
+                                        </a>
+                                        <a href="https://wa.me/?text={{ urlencode($doc->original_filename . ': ' . \Illuminate\Support\Facades\URL::temporarySignedRoute('signature.documents.shared', now()->addDays(30), ['signedDocument' => $doc->id])) }}" target="_blank" rel="noopener noreferrer" class="pm-dt-menu-item">
+                                            <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Share on WhatsApp
+                                        </a>
+                                        <form action="{{ route('signature.documents.destroy', $doc->id) }}" method="POST" data-confirm="Remove this signed document? This action cannot be undone." data-confirm-title="Delete document?" data-confirm-text="Delete">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="pm-dt-menu-item is-danger"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete</button>
+                                        </form>
+                                    </x-row-menu>
                                 </td>
                             </tr>
                         @empty

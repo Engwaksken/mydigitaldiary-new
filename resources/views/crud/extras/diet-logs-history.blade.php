@@ -200,12 +200,13 @@
                                     </span>
                                 @endif
 
-                                <button type="button"
-                                        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700"
-                                        onclick="document.getElementById('diet-history-edit-{{ $meal->id }}').showModal()">
-                                    <i class="fa-solid fa-pen"></i>
-                                    Edit
-                                </button>
+                                <x-row-menu label="this meal">
+                                    <button type="button"
+                                            class="pm-dt-menu-item"
+                                            onclick="document.getElementById('diet-history-edit-{{ $meal->id }}').showModal()">
+                                        <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit
+                                    </button>
+                                </x-row-menu>
                             </div>
                         </div>
 

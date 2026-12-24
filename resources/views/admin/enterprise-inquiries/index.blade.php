@@ -114,16 +114,14 @@
                         </td>
                         <td class="px-4 py-3 whitespace-nowrap">{{ $inquiry->created_at->format('Y-m-d H:i') }}</td>
                         <td class="px-4 py-3 whitespace-nowrap">
-                            <button type="button" onclick="document.getElementById('pm-reply-modal-{{ $inquiry->id }}').showModal()" class="text-[var(--brand-1)] hover:underline">
-                                <i class="fa-solid fa-reply" aria-hidden="true"></i> Reply
-                            </button>
+                            <x-row-menu :label="$inquiry->email">
+                                <button type="button" onclick="document.getElementById('pm-reply-modal-{{ $inquiry->id }}').showModal()" class="pm-dt-menu-item"><i class="fa-solid fa-reply" aria-hidden="true"></i> Reply</button>
 
-                            <button type="button" onclick="document.getElementById('pm-docs-modal-{{ $inquiry->id }}').showModal()" class="text-[var(--brand-1)] hover:underline ms-3">
-                                <i class="fa-solid fa-file-invoice" aria-hidden="true"></i> Documents
-                                @if ($inquiry->invoices->isNotEmpty())
-                                    ({{ $inquiry->invoices->count() }})
-                                @endif
-                            </button>
+                                <button type="button" onclick="document.getElementById('pm-docs-modal-{{ $inquiry->id }}').showModal()" class="pm-dt-menu-item"><i class="fa-solid fa-file-invoice" aria-hidden="true"></i> Documents
+                                    @if ($inquiry->invoices->isNotEmpty())
+                                        ({{ $inquiry->invoices->count() }})
+                                    @endif</button>
+                            </x-row-menu>
 
                             <dialog id="pm-reply-modal-{{ $inquiry->id }}" class="rounded-2xl p-0 pm-dialog shadow-2xl backdrop:bg-slate-900/50">
                                 <div class="p-6 text-left max-h-[85vh] overflow-y-auto">
@@ -180,26 +178,26 @@
                                                         <span class="block text-xs text-slate-500">{{ format_money_in($doc->amount, $doc->currency) }} - {{ $doc->plan?->name ?? $doc->description }}</span>
                                                     </div>
                                                     <div class="flex items-center gap-2 whitespace-nowrap">
-                                                        <a href="{{ route('subscription.invoice', $doc->id) }}" class="text-[var(--brand-1)] hover:underline text-xs">
-                                                            <i class="fa-solid fa-download" aria-hidden="true"></i>
-                                                        </a>
-                                                        <form method="POST" action="{{ route('admin.enterprise-inquiries.resend-invoice', [$inquiry->id, $doc->id]) }}">
-                                                            @csrf
-                                                            <button type="submit" class="text-xs text-slate-600 hover:underline">Resend</button>
-                                                        </form>
-                                                        @if ($doc->isQuote())
-                                                            <form method="POST" action="{{ route('admin.enterprise-inquiries.convert-invoice', [$inquiry->id, $doc->id]) }}" data-confirm="Convert this quotation into a real invoice and send it?" data-confirm-title="Convert quotation?" data-confirm-text="Convert & send" data-confirm-danger="false">
+                                                        <x-row-menu :label="$doc->invoice_number">
+                                                            <a href="{{ route('subscription.invoice', $doc->id) }}" class="pm-dt-menu-item"><i class="fa-solid fa-download" aria-hidden="true"></i> Download</a>
+                                                            <form method="POST" action="{{ route('admin.enterprise-inquiries.resend-invoice', [$inquiry->id, $doc->id]) }}">
                                                                 @csrf
-                                                                <button type="submit" class="text-xs text-emerald-700 hover:underline">Convert to Invoice</button>
+                                                                <button type="submit" class="pm-dt-menu-item"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Resend</button>
                                                             </form>
-                                                        @endif
-                                                        @if ($doc->isDeletable())
-                                                            <form method="POST" action="{{ route('admin.invoices.destroy', $doc->id) }}" data-confirm="Delete this {{ $doc->isQuote() ? 'quotation' : 'invoice' }}? This action cannot be undone." data-confirm-title="Delete document?" data-confirm-text="Delete">
-                                                                @csrf
-                                                                @method('DELETE')
-                                                                <button type="submit" class="text-xs text-rose-600 hover:underline">Delete</button>
-                                                            </form>
-                                                        @endif
+                                                            @if ($doc->isQuote())
+                                                                <form method="POST" action="{{ route('admin.enterprise-inquiries.convert-invoice', [$inquiry->id, $doc->id]) }}" data-confirm="Convert this quotation into a real invoice and send it?" data-confirm-title="Convert quotation?" data-confirm-text="Convert & send" data-confirm-danger="false">
+                                                                    @csrf
+                                                                    <button type="submit" class="pm-dt-menu-item"><i class="fa-solid fa-file-invoice" aria-hidden="true"></i> Convert to Invoice</button>
+                                                                </form>
+                                                            @endif
+                                                            @if ($doc->isDeletable())
+                                                                <form method="POST" action="{{ route('admin.invoices.destroy', $doc->id) }}" data-confirm="Delete this {{ $doc->isQuote() ? 'quotation' : 'invoice' }}? This action cannot be undone." data-confirm-title="Delete document?" data-confirm-text="Delete">
+                                                                    @csrf
+                                                                    @method('DELETE')
+                                                                    <button type="submit" class="pm-dt-menu-item is-danger"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete</button>
+                                                                </form>
+                                                            @endif
+                                                        </x-row-menu>
                                                     </div>
                                                 </div>
                                             @endforeach

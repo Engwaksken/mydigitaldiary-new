@@ -885,27 +885,21 @@
                                     </div>
 
                                     @unless ($isBuiltIn)
-                                        <div class="flex flex-wrap items-center gap-3">
+                                        <x-row-menu :label="$provider->name">
                                             @if (\Illuminate\Support\Facades\Route::has('admin.ai-providers.toggle'))
                                                 <form
                                                     action="{{ route('admin.ai-providers.toggle', $provider->id) }}"
                                                     method="POST">
                                                     @csrf
                                                     <button
-                                                        type="submit"
-                                                        class="text-[var(--brand-1)] hover:underline">
-                                                        {{ $provider->is_enabled ? 'Disable' : 'Enable' }}
-                                                    </button>
+                                                        type="submit" class="pm-dt-menu-item"><i class="fa-solid fa-power-off" aria-hidden="true"></i> {{ $provider->is_enabled ? 'Disable' : 'Enable' }}</button>
                                                 </form>
                                             @endif
 
                                             @if ($hasAiProviderPartial)
                                                 <button
                                                     type="button"
-                                                    onclick="document.getElementById('ai-provider-edit-modal-{{ $provider->id }}')?.showModal()"
-                                                    class="text-[var(--brand-1)] hover:underline">
-                                                    Edit
-                                                </button>
+                                                    onclick="document.getElementById('ai-provider-edit-modal-{{ $provider->id }}')?.showModal()" class="pm-dt-menu-item"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit</button>
                                             @endif
 
                                             @if (\Illuminate\Support\Facades\Route::has('admin.ai-providers.destroy'))
@@ -919,13 +913,10 @@
                                                     @method('DELETE')
 
                                                     <button
-                                                        type="submit"
-                                                        class="text-rose-600 hover:underline">
-                                                        Delete
-                                                    </button>
+                                                        type="submit" class="pm-dt-menu-item is-danger"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete</button>
                                                 </form>
                                             @endif
-                                        </div>
+                                        </x-row-menu>
                                     @endunless
                                 </div>
                             @endforeach

@@ -107,8 +107,8 @@
                     </div>
                     <div class="flex items-center gap-3 mt-3"><div class="h-2 bg-slate-100 rounded-full overflow-hidden flex-1"><div class="h-full bg-[var(--brand-1)]" style="width:{{ $plan->progress_percent }}%"></div></div><span class="text-sm font-semibold">{{ $plan->progress_percent }}%</span></div>
                 </div>
-                <div class="flex flex-wrap gap-2">
-                    <form method="POST" action="{{ route('annual-plans.toggle',$plan) }}">@csrf @method('PATCH')<input type="hidden" name="completed" value="{{ $plan->status==='completed' ? 0 : 1 }}"><button class="px-3 py-2 rounded-lg border text-sm"><i class="fa-solid {{ $plan->status==='completed' ? 'fa-arrow-rotate-left' : 'fa-check' }} mr-1"></i>{{ $plan->status==='completed' ? 'Reopen' : 'Complete' }}</button></form>
+                <x-row-menu :label="$plan->title">
+                    <form method="POST" action="{{ route('annual-plans.toggle',$plan) }}">@csrf @method('PATCH')<input type="hidden" name="completed" value="{{ $plan->status==='completed' ? 0 : 1 }}"><button class="pm-dt-menu-item"><i class="fa-solid {{ $plan->status==='completed' ? 'fa-arrow-rotate-left' : 'fa-check' }}" aria-hidden="true"></i> {{ $plan->status==='completed' ? 'Reopen' : 'Complete' }}</button></form>
                     @php
                         $planModalPayload = [
                             'id' => $plan->id,
@@ -126,10 +126,10 @@
                         type="button"
                         data-plan='@json($planModalPayload)'
                         onclick="openAnnualPlanModal(JSON.parse(this.dataset.plan))"
-                        class="px-3 py-2 rounded-lg border text-sm"
-                    ><i class="fa-solid fa-pen-to-square mr-1"></i>Edit</button>
-                    <form method="POST" action="{{ route('annual-plans.destroy',$plan) }}" data-confirm="Delete this plan? This action cannot be undone." data-confirm-title="Delete plan?" data-confirm-text="Delete">@csrf @method('DELETE')<button class="px-3 py-2 rounded-lg border text-rose-600 text-sm"><i class="fa-solid fa-trash"></i></button></form>
-                </div>
+                        class="pm-dt-menu-item"
+                    ><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit</button>
+                    <form method="POST" action="{{ route('annual-plans.destroy',$plan) }}" data-confirm="Delete this plan? This action cannot be undone." data-confirm-title="Delete plan?" data-confirm-text="Delete">@csrf @method('DELETE')<button class="pm-dt-menu-item is-danger"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete</button></form>
+                </x-row-menu>
             </div>
         @empty
             <x-empty-state icon="fa-solid fa-calendar-xmark" title="No plans match the selected filters." />

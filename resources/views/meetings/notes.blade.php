@@ -605,16 +605,17 @@
                                 </div>
 
 
-                                <button
-                                    type="button"
-                                    class="meeting-delete-button"
-                                    data-recording-delete
-                                    data-action="{{ route('meeting-recordings.destroy', $recording) }}"
-                                    data-label="Recording #{{ $recording->id }}"
-                                >
-                                    <i class="fa-solid fa-trash-can"></i>
-                                    Delete
-                                </button>
+                                <x-row-menu :label="'Recording #'.$recording->id">
+                                    <button
+                                        type="button"
+                                        class="pm-dt-menu-item is-danger"
+                                        data-recording-delete
+                                        data-action="{{ route('meeting-recordings.destroy', $recording) }}"
+                                        data-label="Recording #{{ $recording->id }}"
+                                    >
+                                        <i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete
+                                    </button>
+                                </x-row-menu>
 
                             </div>
 
@@ -6413,38 +6414,45 @@ document.addEventListener(
                                 >
                                     <i class="fa-solid fa-play"></i> Play
                                 </button>
-                                ${segment.transcription_status !== 'completed' ? `
-                                    <form method="POST" action="${@json(route('meeting-recording-segments.transcribe', ['segment' => '__ID__'])).replace('__ID__', segment.id)}" class="inline">
-                                        @csrf
-                                        <button type="submit" class="meeting-segment-action transcribe">
-                                            <i class="fa-solid fa-wand-magic-sparkles"></i> Transcribe
-                                        </button>
-                                    </form>
-                                ` : `
-                                    <button
-                                        type="button"
-                                        class="meeting-segment-action transcribe"
-                                        disabled
-                                        title="Already transcribed"
-                                    >
-                                        <i class="fa-solid fa-check"></i> Transcribed
-                                    </button>
-                                `}
-                                ${segment.transcript && segment.summary_status !== 'completed' ? `
-                                    <form method="POST" action="${@json(route('meeting-recording-segments.summarize', ['segment' => '__ID__'])).replace('__ID__', segment.id)}" class="inline">
-                                        @csrf
-                                        <button type="submit" class="meeting-segment-action summarize">
-                                            <i class="fa-solid fa-wand-magic-sparkles"></i> Summarize
-                                        </button>
-                                    </form>
-                                ` : ''}
-                                <form method="POST" action="${@json(route('meeting-recording-segments.destroy', ['segment' => '__ID__'])).replace('__ID__', segment.id)}" class="inline" onsubmit="return confirm('Delete this segment?')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="meeting-segment-action delete">
-                                        <i class="fa-solid fa-trash-can"></i> Delete
-                                    </button>
-                                </form>
+                                <details class="pm-dt-menu shrink-0">
+                                    <summary class="pm-dt-icon-btn" title="More actions" aria-label="Segment actions">
+                                        <i class="fa-solid fa-ellipsis-vertical text-sm" aria-hidden="true"></i>
+                                    </summary>
+                                    <div class="pm-dt-menu-list">
+                                        ${segment.transcription_status !== 'completed' ? `
+                                            <form method="POST" action="${@json(route('meeting-recording-segments.transcribe', ['segment' => '__ID__'])).replace('__ID__', segment.id)}">
+                                                @csrf
+                                                <button type="submit" class="pm-dt-menu-item">
+                                                    <i class="fa-solid fa-wand-magic-sparkles"></i> Transcribe
+                                                </button>
+                                            </form>
+                                        ` : `
+                                            <button
+                                                type="button"
+                                                class="pm-dt-menu-item"
+                                                disabled
+                                                title="Already transcribed"
+                                            >
+                                                <i class="fa-solid fa-check"></i> Transcribed
+                                            </button>
+                                        `}
+                                        ${segment.transcript && segment.summary_status !== 'completed' ? `
+                                            <form method="POST" action="${@json(route('meeting-recording-segments.summarize', ['segment' => '__ID__'])).replace('__ID__', segment.id)}">
+                                                @csrf
+                                                <button type="submit" class="pm-dt-menu-item">
+                                                    <i class="fa-solid fa-wand-magic-sparkles"></i> Summarize
+                                                </button>
+                                            </form>
+                                        ` : ''}
+                                        <form method="POST" action="${@json(route('meeting-recording-segments.destroy', ['segment' => '__ID__'])).replace('__ID__', segment.id)}" onsubmit="return confirm('Delete this segment?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="pm-dt-menu-item is-danger">
+                                                <i class="fa-solid fa-trash-can"></i> Delete
+                                            </button>
+                                        </form>
+                                    </div>
+                                </details>
                             </div>
                         `;
 

@@ -146,16 +146,16 @@
                             </td>
                             <td class="px-4 py-3 whitespace-nowrap">{{ $invoice->created_at->format('Y-m-d') }}</td>
                             <td class="px-4 py-3 text-right whitespace-nowrap">
-                                <a href="{{ route('subscription.invoice', $invoice->id) }}" class="text-[var(--brand-1)] hover:underline mr-3">
-                                    <i class="fa-solid fa-download" aria-hidden="true"></i>
-                                </a>
-                                @if ($invoice->isDeletable())
-                                    <form method="POST" action="{{ route('admin.invoices.destroy', $invoice->id) }}" class="inline" data-confirm="Delete this {{ $invoice->isQuote() ? 'quotation' : 'invoice' }}? This action cannot be undone." data-confirm-title="Delete {{ $invoice->isQuote() ? 'quotation' : 'invoice' }}?" data-confirm-text="Delete">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="text-rose-600 hover:underline">Delete</button>
-                                    </form>
-                                @endif
+                                <x-row-menu :label="$invoice->invoice_number">
+                                    <a href="{{ route('subscription.invoice', $invoice->id) }}" class="pm-dt-menu-item"><i class="fa-solid fa-download" aria-hidden="true"></i> Download</a>
+                                    @if ($invoice->isDeletable())
+                                        <form method="POST" action="{{ route('admin.invoices.destroy', $invoice->id) }}" data-confirm="Delete this {{ $invoice->isQuote() ? 'quotation' : 'invoice' }}? This action cannot be undone." data-confirm-title="Delete {{ $invoice->isQuote() ? 'quotation' : 'invoice' }}?" data-confirm-text="Delete">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="pm-dt-menu-item is-danger"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete</button>
+                                        </form>
+                                    @endif
+                                </x-row-menu>
                             </td>
                         </tr>
                     @empty

@@ -224,6 +224,13 @@ button.pm-dt-title:hover { color: var(--brand-1, #0f766e); }
 .pm-dt-menu-item.is-danger i { color: #f43f5e; }
 .pm-dt-menu-item.is-danger:hover { background: #fff1f2; }
 .pm-dt-menu-list form { margin: 0; }
+.pm-dt-menu-item:disabled { opacity: .55; cursor: default; }
+.pm-dt-menu-field { display: grid; gap: .15rem; }
+.pm-dt-menu-field input { margin: .35rem .65rem 0; }
+/* Placed by data-table.js when a scrolling box would cut the list off. */
+.pm-dt-menu.is-fixed .pm-dt-menu-list { position: fixed; right: auto; bottom: auto; z-index: 60; }
+/* Keep an open list above the cards that follow. */
+article:has(.pm-dt-menu[open]) { position: relative; z-index: 20; }
 html:not(.pm-a11y-underline-links) .pm-dt-menu-item { text-decoration: none; }
 
 /* Empty state row */

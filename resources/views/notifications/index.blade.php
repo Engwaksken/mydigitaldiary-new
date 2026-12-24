@@ -63,23 +63,21 @@
                     @endif
                     <p class="text-xs text-slate-400 mt-2">{{ optional($item['created_at'] ?? null)->diffForHumans() }}</p>
                 </div>
-                <div class="shrink-0 flex items-center gap-1">
+                <x-row-menu :label="$item['title']">
                     @if($isDb && !empty($item['unread']))
                         <form method="POST" action="{{ route('notifications.read', $item['database_id']) }}">@csrf
                             <input type="hidden" name="redirect" value="{{ $item['url'] }}">
-                            <button class="text-sm font-semibold text-[var(--brand-1)]">Open</button>
+                            <button class="pm-dt-menu-item"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Open</button>
                         </form>
                     @else
-                        <a href="{{ $item['url'] }}" class="text-sm font-semibold text-[var(--brand-1)]">Open</a>
+                        <a href="{{ $item['url'] }}" class="pm-dt-menu-item"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Open</a>
                     @endif
                     @if($isDb)
                         <form method="POST" action="{{ route('notifications.destroy', $item['database_id']) }}">@csrf @method('DELETE')
-                            <button type="submit" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50" title="Delete" aria-label="Delete {{ $item['title'] }}" data-confirm-click="Delete this notification? This action cannot be undone." data-confirm-title="Delete notification?" data-confirm-text="Delete">
-                                <i class="fa-solid fa-trash"></i>
-                            </button>
+                            <button type="submit" class="pm-dt-menu-item is-danger" data-confirm-click="Delete this notification? This action cannot be undone." data-confirm-title="Delete notification?" data-confirm-text="Delete"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete</button>
                         </form>
                     @endif
-                </div>
+                </x-row-menu>
             </div>
         @empty
             <div class="p-10 text-center text-slate-500"><i class="fa-regular fa-bell-slash text-2xl mb-2"></i><p>You're all caught up.</p></div>

@@ -68,29 +68,27 @@
                                 · <a href="{{ route('admin.announcements.show', $announcement) }}" class="text-[var(--brand-1)] hover:underline">{{ number_format($announcement->deliveries_count) }} reached</a>
                             @endif
                         </p>
+                    </div>
+                    <x-row-menu :label="$announcement->title">
                         @if ($announcement->isScheduled())
-                            <div class="mt-2 flex flex-wrap gap-2">
                                 <form method="POST" action="{{ route('admin.announcements.send-now', $announcement) }}"
                                       data-confirm="Send this announcement now instead of at {{ \App\Services\SendTime::format($announcement->scheduled_for) }}?" data-confirm-title="Send now?" data-confirm-text="Send now" data-confirm-danger="false">
                                     @csrf
-                                    <button type="submit" class="btn-primary text-white px-3 py-1.5 rounded-lg text-xs font-semibold"><i class="fa-solid fa-paper-plane mr-1" aria-hidden="true"></i>Send now</button>
+                                    <button type="submit" class="pm-dt-menu-item"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Send now</button>
                                 </form>
                                 <form method="POST" action="{{ route('admin.announcements.cancel', $announcement) }}"
                                       data-confirm="Cancel this scheduled announcement? Nothing will be sent." data-confirm-title="Cancel announcement?" data-confirm-text="Cancel it">
                                     @csrf
-                                    <button type="submit" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+                                    <button type="submit" class="pm-dt-menu-item"><i class="fa-solid fa-ban" aria-hidden="true"></i> Cancel announcement</button>
                                 </form>
-                            </div>
                         @endif
-                    </div>
-                    <form method="POST" action="{{ route('admin.announcements.destroy', $announcement->id) }}"
-                          data-confirm="Delete this announcement record? This does not remove notifications already delivered to users." data-confirm-title="Delete announcement?" data-confirm-text="Delete">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="text-rose-500 hover:text-rose-700 text-sm">
-                            <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
-                        </button>
-                    </form>
+                        <form method="POST" action="{{ route('admin.announcements.destroy', $announcement->id) }}"
+                              data-confirm="Delete this announcement record? This does not remove notifications already delivered to users." data-confirm-title="Delete announcement?" data-confirm-text="Delete">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="pm-dt-menu-item is-danger"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete</button>
+                        </form>
+                    </x-row-menu>
                 </div>
                 <p class="text-sm text-slate-600 whitespace-pre-line">{{ $announcement->body }}</p>
             </div>

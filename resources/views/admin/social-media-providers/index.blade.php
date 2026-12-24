@@ -194,26 +194,24 @@
                                 </div>
                             </td>
                             <td class="px-4 py-3">
-                                <div class="flex flex-wrap justify-end gap-2">
+                                <x-row-menu :label="$provider->name ?? 'this provider'">
                                     <form method="POST"
                                           action="{{ route('admin.social-media-providers.test', $provider) }}">
                                         @csrf
-                                        <button class="text-xs font-bold text-indigo-700">Test</button>
+                                        <button class="pm-dt-menu-item"><i class="fa-solid fa-plug-circle-check" aria-hidden="true"></i> Test</button>
                                     </form>
 
                                     <form method="POST"
                                           action="{{ route('admin.social-media-providers.toggle', $provider) }}">
                                         @csrf
-                                        <button class="text-xs font-bold text-sky-700">
-                                            {{ $provider->is_enabled ? 'Disable' : 'Enable' }}
-                                        </button>
+                                        <button class="pm-dt-menu-item"><i class="fa-solid fa-power-off" aria-hidden="true"></i> {{ $provider->is_enabled ? 'Disable' : 'Enable' }}</button>
                                     </form>
 
                                     @unless($provider->is_default)
                                         <form method="POST"
                                               action="{{ route('admin.social-media-providers.default', $provider) }}">
                                             @csrf
-                                            <button class="text-xs font-bold text-emerald-700">Make default</button>
+                                            <button class="pm-dt-menu-item"><i class="fa-solid fa-star" aria-hidden="true"></i> Make default</button>
                                         </form>
                                     @endunless
 
@@ -221,9 +219,9 @@
                                           action="{{ route('admin.social-media-providers.destroy', $provider) }}">
                                         @csrf
                                         @method('DELETE')
-                                        <button class="text-xs font-bold text-rose-600">Remove</button>
+                                        <button class="pm-dt-menu-item is-danger"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete</button>
                                     </form>
-                                </div>
+                                </x-row-menu>
                             </td>
                         </tr>
                     @empty

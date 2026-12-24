@@ -146,60 +146,30 @@
                                         </p>
                                     </div>
 
-                                    <span class="shrink-0 rounded-full bg-violet-50 px-2.5 py-1 text-[11px] font-bold text-violet-700">
-                                        AI Plan
-                                    </span>
+                                    <x-row-menu :label="'AI plan from '.$plan->created_at->format('d M Y')">
+                                        <button type="button"
+                                                onclick="pmOpenAiPlanViewModal({{ json_encode($plan->created_at->format('Y-m-d H:i')) }}, {{ json_encode($plan->cleanContent()) }}, {{ json_encode(route('ai-plans.pdf', $plan->id)) }}, {{ json_encode(route('ai-plans.pdf', $plan->id)) }})"
+                                                class="pm-dt-menu-item">
+                                            <i class="fa-solid fa-eye" aria-hidden="true"></i> View plan
+                                        </button>
+                                        <a href="{{ route('ai-plans.pdf', $plan->id) }}" target="_blank" rel="noopener" class="pm-dt-menu-item">
+                                            <i class="fa-solid fa-file-pdf" aria-hidden="true"></i> View PDF
+                                        </a>
+                                        <a href="{{ route('ai-plans.pdf', $plan->id) }}" class="pm-dt-menu-item">
+                                            <i class="fa-solid fa-download" aria-hidden="true"></i> Download
+                                        </a>
+                                        <button type="button"
+                                                onclick="pmOpenAiPlanDeleteModal({{ json_encode(route('ai-plans.destroy', $plan->id)) }}, {{ json_encode($plan->created_at->format('Y-m-d H:i')) }})"
+                                                class="pm-dt-menu-item is-danger">
+                                            <i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete
+                                        </button>
+                                    </x-row-menu>
                                 </div>
 
                                 <p class="mt-3 line-clamp-3 text-sm leading-6 text-slate-600">
                                     {{ \Illuminate\Support\Str::limit(trim($plan->cleanContent()), 220) }}
                                 </p>
 
-                                <div class="mt-4 grid grid-cols-2 gap-2">
-                                    <button
-                                        type="button"
-                                        onclick='pmOpenAiPlanViewModal(
-                                            @json($plan->created_at->format("d M Y, g:i A")),
-                                            @json($plan->cleanContent()),
-                                            @json(route("ai-plans.pdf", $plan->id)),
-                                            @json(route("ai-plans.pdf", $plan->id))
-                                        )'
-                                        class="inline-flex min-w-0 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700"
-                                    >
-                                        <i class="fa-solid fa-eye" aria-hidden="true"></i>
-                                        <span>View</span>
-                                    </button>
-
-                                    <a
-                                        href="{{ route('ai-plans.pdf', $plan->id) }}"
-                                        class="inline-flex min-w-0 items-center justify-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-700"
-                                    >
-                                        <i class="fa-solid fa-download" aria-hidden="true"></i>
-                                        <span>PDF</span>
-                                    </a>
-
-                                    <a
-                                        href="{{ route('ai-plans.pdf', $plan->id) }}"
-                                        target="_blank"
-                                        rel="noopener"
-                                        class="inline-flex min-w-0 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700"
-                                    >
-                                        <i class="fa-solid fa-file-pdf" aria-hidden="true"></i>
-                                        <span>Preview</span>
-                                    </a>
-
-                                    <button
-                                        type="button"
-                                        onclick='pmOpenAiPlanDeleteModal(
-                                            @json(route("ai-plans.destroy", $plan->id)),
-                                            @json($plan->created_at->format("d M Y, g:i A"))
-                                        )'
-                                        class="inline-flex min-w-0 items-center justify-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700"
-                                    >
-                                        <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
-                                        <span>Delete</span>
-                                    </button>
-                                </div>
                             </div>
                         </div>
                     </article>
@@ -239,16 +209,16 @@
                                 </td>
                                 <td class="pm-dt-aux">{{ $plan->created_at->format('d M Y, g:i A') }}</td>
                                 <td class="pm-dt-actions">
-                                    <button type="button"
-                                            onclick="pmOpenAiPlanViewModal({{ json_encode($plan->created_at->format('Y-m-d H:i')) }}, {{ json_encode($plan->cleanContent()) }}, {{ json_encode(route('ai-plans.pdf', $plan->id)) }}, {{ json_encode(route('ai-plans.pdf', $plan->id)) }})"
-                                            class="pm-dt-icon-btn" title="View plan" aria-label="View plan">
-                                        <i class="fa-solid fa-eye text-xs" aria-hidden="true"></i>
-                                    </button>
                                     <details class="pm-dt-menu">
                                         <summary class="pm-dt-icon-btn" aria-label="More actions" title="More actions">
                                             <i class="fa-solid fa-ellipsis-vertical text-xs" aria-hidden="true"></i>
                                         </summary>
                                         <div class="pm-dt-menu-list">
+                                            <button type="button"
+                                                    onclick="pmOpenAiPlanViewModal({{ json_encode($plan->created_at->format('Y-m-d H:i')) }}, {{ json_encode($plan->cleanContent()) }}, {{ json_encode(route('ai-plans.pdf', $plan->id)) }}, {{ json_encode(route('ai-plans.pdf', $plan->id)) }})"
+                                                    class="pm-dt-menu-item">
+                                                <i class="fa-solid fa-eye" aria-hidden="true"></i> View plan
+                                            </button>
                                             <a href="{{ route('ai-plans.pdf', $plan->id) }}" target="_blank" rel="noopener" class="pm-dt-menu-item">
                                                 <i class="fa-solid fa-file-pdf" aria-hidden="true"></i> View PDF
                                             </a>
