@@ -6,9 +6,16 @@ use App\Notifications\LoginOtpNotification;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 
 class LoginOtp extends Model
 {
+    /** Guesses allowed at one code. */
+    private const MAX_ATTEMPTS = 5;
+
+    /** Wrong guesses allowed per user per hour, across all their codes. */
+    private const MAX_WRONG_PER_HOUR = 20;
+
     protected $fillable = ['user_id', 'code', 'attempts', 'expires_at', 'consumed_at'];
 
     protected $casts = [
@@ -59,6 +66,48 @@ class LoginOtp extends Model
         }
 
         return $otp;
+    }
+
+    /**
+     * Check a sign-in code and use it up. Returns what went wrong, or null
+     * when the code was right. Shared by the web and mobile sign-in.
+     *
+     * A guess is counted before it is checked, so guesses sent at the same
+     * moment cannot slip past a limit. The hourly limit covers all of the
+     * user's codes, so requesting new ones does not buy more guesses.
+     */
+    public static function verifyFor(int $userId, string $code): ?string
+    {
+        $otp = static::where('user_id', $userId)->whereNull('consumed_at')->latest()->latest('id')->first();
+
+        if (! $otp || $otp->isExpired()) {
+            return 'This code has expired. Please request a new one.';
+        }
+
+        $counted = static::whereKey($otp->id)->where('attempts', '<', self::MAX_ATTEMPTS)->increment('attempts');
+
+        if ($counted === 0) {
+            return 'Too many incorrect attempts. Please request a new code.';
+        }
+
+        $key = 'otp-wrong:'.$userId;
+
+        if (RateLimiter::hit($key, 3600) > self::MAX_WRONG_PER_HOUR) {
+            return 'Too many incorrect codes. Please try again in an hour.';
+        }
+
+        if (! Hash::check($code, $otp->code)) {
+            return 'That code is incorrect.';
+        }
+
+        // Only one request can use a code.
+        if (static::whereKey($otp->id)->whereNull('consumed_at')->update(['consumed_at' => now()]) === 0) {
+            return 'This code has expired. Please request a new one.';
+        }
+
+        RateLimiter::clear($key);
+
+        return null;
     }
 
     /**

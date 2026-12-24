@@ -63,8 +63,9 @@ Route::get('branding', [\App\Http\Controllers\Api\BrandingController::class, 'sh
 Route::post('register', [AuthController::class, 'register']);
 Route::post('login', [AuthController::class, 'login']);
 Route::post('forgot-password', [AuthController::class, 'forgotPassword']);
-Route::post('verify-otp', [AuthController::class, 'verifyOtp']);
-Route::post('resend-otp', [AuthController::class, 'resendOtp']);
+// Also limited per account: see LoginOtp::verifyFor() and resendOtp().
+Route::post('verify-otp', [AuthController::class, 'verifyOtp'])->middleware('throttle:30,1');
+Route::post('resend-otp', [AuthController::class, 'resendOtp'])->middleware('throttle:30,1');
 Route::post('biometric/login', [BiometricAuthController::class, 'login'])
     ->middleware('throttle:6,1');
 

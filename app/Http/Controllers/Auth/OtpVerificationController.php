@@ -8,7 +8,6 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\View\View;
 
@@ -37,35 +36,14 @@ class OtpVerificationController extends Controller
         $userId = session('otp.user.id');
         abort_unless($userId, 403);
 
-        $otp = LoginOtp::where('user_id', $userId)
-            ->whereNull('consumed_at')
-            ->latest()
-            ->first();
-
-        if (! $otp || $otp->isExpired()) {
-            return back()->withErrors([
-                'code' => 'This code has expired. Please request a new one.',
-            ]);
-        }
-
-        if ($otp->attempts >= 5) {
-            return back()->withErrors([
-                'code' => 'Too many incorrect attempts. Please request a new code.',
-            ]);
-        }
-
-        if (! Hash::check($request->input('code'), $otp->code)) {
-            $otp->increment('attempts');
-
-            return back()->withErrors([
-                'code' => 'That code is incorrect.',
-            ]);
-        }
-
         // Verification must ONLY consume the code and authenticate the user.
         // It must never create/send a fresh OTP. Resending is handled exclusively
         // by the separate resend() endpoint/form.
-        $otp->update(['consumed_at' => now()]);
+        $error = LoginOtp::verifyFor((int) $userId, (string) $request->input('code'));
+
+        if ($error !== null) {
+            return back()->withErrors(['code' => $error]);
+        }
 
         $user = User::findOrFail($userId);
 

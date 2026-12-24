@@ -7,6 +7,7 @@ use App\Models\LoginOtp;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
@@ -35,6 +36,9 @@ use Throwable;
  */
 class AuthController extends Controller
 {
+    /** How long after the password check a new sign-in code can be requested. */
+    private const PENDING_LOGIN_MINUTES = 30;
+
     public function register(Request $request): JsonResponse
     {
         $request->validate([
@@ -130,6 +134,9 @@ class AuthController extends Controller
             }
         }
 
+        // The password was right: resend-otp may send more codes for a while.
+        Cache::put($this->pendingLoginKey($user->id), true, now()->addMinutes(self::PENDING_LOGIN_MINUTES));
+
         return response()->json([
             'message' => 'A 6-digit code has been emailed to you.',
             'user_id' => $user->id,
@@ -144,26 +151,13 @@ class AuthController extends Controller
             'code' => ['required', 'digits:6'],
         ]);
 
-        $otp = LoginOtp::where('user_id', $request->user_id)
-            ->whereNull('consumed_at')
-            ->latest()
-            ->first();
+        $error = LoginOtp::verifyFor((int) $request->user_id, (string) $request->code);
 
-        if (! $otp || $otp->isExpired()) {
-            return response()->json(['message' => 'This code has expired. Please request a new one.'], 422);
+        if ($error !== null) {
+            return response()->json(['message' => $error], 422);
         }
 
-        if ($otp->attempts >= 5) {
-            return response()->json(['message' => 'Too many incorrect attempts. Please request a new code.'], 422);
-        }
-
-        if (! Hash::check($request->code, $otp->code)) {
-            $otp->increment('attempts');
-
-            return response()->json(['message' => 'That code is incorrect.'], 422);
-        }
-
-        $otp->update(['consumed_at' => now()]);
+        Cache::forget($this->pendingLoginKey((int) $request->user_id));
 
         $user = User::findOrFail($request->user_id);
 
@@ -190,6 +184,13 @@ class AuthController extends Controller
     public function resendOtp(Request $request): JsonResponse
     {
         $request->validate(['user_id' => ['required', 'integer', 'exists:users,id']]);
+
+        // This endpoint only gets a user id, which anyone could send. Without
+        // a recent password check it must not create a code: that would let
+        // a stranger keep requesting codes and guessing them.
+        if (! Cache::has($this->pendingLoginKey((int) $request->user_id))) {
+            return response()->json(['message' => 'Your sign-in has timed out. Please go back and sign in again.'], 422);
+        }
 
         $key = 'otp-resend:' . $request->user_id;
 
@@ -297,6 +298,11 @@ class AuthController extends Controller
             'email_verified' => $user->hasVerifiedEmail(),
             'email' => $user->email,
         ]);
+    }
+
+    private function pendingLoginKey(int $userId): string
+    {
+        return 'otp-pending:' . $userId;
     }
 
     private function userPayload(User $user): array
