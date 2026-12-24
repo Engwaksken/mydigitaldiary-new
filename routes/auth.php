@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
+use App\Http\Controllers\Auth\EmailVerificationCodeController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
 use App\Http\Controllers\Auth\EmailVerificationPromptController;
 use App\Http\Controllers\Auth\NewPasswordController;
@@ -64,6 +65,10 @@ Route::middleware('auth')->group(function () {
     Route::post('email/verification-notification', [EmailVerificationNotificationController::class, 'store'])
         ->middleware('throttle:6,1')
         ->name('verification.send');
+
+    Route::post('verify-email/code', EmailVerificationCodeController::class)
+        ->middleware('throttle:10,1')
+        ->name('verification.code');
 
     Route::put('verify-email/email', [EmailVerificationNotificationController::class, 'updateEmail'])
         ->middleware(['throttle:6,1', \App\Http\Middleware\LockOrganizationMemberEmail::class])

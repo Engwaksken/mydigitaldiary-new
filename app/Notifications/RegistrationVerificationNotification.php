@@ -3,11 +3,17 @@
 namespace App\Notifications;
 
 use App\Models\SiteSetting;
+use App\Services\EmailVerificationService;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Notifications\Messages\MailMessage;
 
 class RegistrationVerificationNotification extends VerifyEmail
 {
+    /** @param string|null $code the 6-digit code, or null to send only the link */
+    public function __construct(public readonly ?string $code = null)
+    {
+    }
+
     public function toMail($notifiable): MailMessage
     {
         $site = SiteSetting::current();
@@ -26,6 +32,8 @@ class RegistrationVerificationNotification extends VerifyEmail
                 'siteName' => $siteName,
                 'primaryColor' => $primaryColor,
                 'recipientName' => trim((string) ($notifiable->name ?? '')),
+                'code' => $this->code,
+                'codeHours' => EmailVerificationService::CODE_HOURS,
                 'verificationUrl' => $this->verificationUrl($notifiable),
             ]);
     }

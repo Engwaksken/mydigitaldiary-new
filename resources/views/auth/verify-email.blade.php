@@ -8,27 +8,50 @@
     <div class="space-y-1">
         <h1 class="text-lg font-semibold text-slate-800">Verify your email</h1>
         <p class="text-sm text-slate-500 leading-relaxed">
-            We sent a verification link to
+            We emailed a 6-digit code to
             <strong class="font-semibold text-slate-700 break-all" data-testid="verification-email">{{ $verificationUser->email }}</strong>.
-            Open it to start using your diary. Check spam too, if it hasn't shown up.
+            Enter it to start using your diary. Check spam too, if it hasn't shown up.
         </p>
     </div>
 
     @if (session('status') == 'verification-link-sent')
         <div role="status" class="mt-4 rounded-md bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
-            A new verification link has been sent to {{ $verificationUser->email }}.
+            A new code has been sent to {{ $verificationUser->email }}.
         </div>
     @endif
 
     <x-input-error :messages="$errors->get('verification')" class="mt-4" />
 
-    <form method="POST" action="{{ route('verification.send') }}" class="mt-6" id="verificationResendForm">
+    <form method="POST" action="{{ route('verification.code') }}" class="mt-6" id="verificationCodeForm">
         @csrf
 
-        <x-primary-button class="w-full justify-center gap-2" id="verificationResendButton">
-            <x-icon name="paper-plane" class="text-xs" />
-            Resend verification email
+        <x-auth-field
+            name="code"
+            label="Verification Code"
+            type="text"
+            placeholder="000000"
+            hint="You can also use the button in the email."
+            inputmode="numeric"
+            pattern="[0-9]*"
+            maxlength="6"
+            autofocus
+            required
+            autocomplete="one-time-code"
+            class="text-center text-2xl"
+            style="letter-spacing: 0.5em;"
+        />
+
+        <x-primary-button class="w-full mt-4 justify-center gap-2">
+            <x-icon name="check" class="text-xs" />
+            Verify and open my diary
         </x-primary-button>
+    </form>
+
+    {{-- Its own form, so a stray submit can never resend instead of verify. --}}
+    <form method="POST" action="{{ route('verification.send') }}" class="mt-5 text-center" id="verificationResendForm">
+        @csrf
+
+        <button type="submit" class="auth-link-muted text-sm" id="verificationResendButton">Resend the code</button>
     </form>
 
     <details class="mt-6 rounded-lg border border-slate-200 px-4 py-3" @if ($emailUpdateErrors->any()) open @endif>
@@ -47,7 +70,7 @@
 
             <x-primary-button class="w-full mt-4 justify-center gap-2">
                 <x-icon name="envelope" class="text-xs" />
-                Update email and send link
+                Update email and send code
             </x-primary-button>
         </form>
     </details>

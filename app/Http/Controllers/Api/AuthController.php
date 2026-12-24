@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\LoginOtp;
 use App\Models\User;
+use App\Services\EmailVerificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -27,7 +28,12 @@ use Throwable;
  * which applies identically here.
  *
  * Flow for the Flutter app:
- *   1. POST /api/register  -> account created (unverified), no token yet
+ *   1. POST /api/register  -> account created (unverified). With
+ *                             issue_token=true it also returns a token, as
+ *                             the web app signs a new user in: it opens
+ *                             nothing but the verification endpoints until
+ *                             POST /api/email/verify-code succeeds, so a
+ *                             new user needs one email, not two
  *   2. POST /api/login     -> password checked, OTP emailed, NO token yet
  *                             (matches the web app: nothing is
  *                             authenticated until the code is confirmed)
@@ -47,6 +53,7 @@ class AuthController extends Controller
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
             'data_consent' => ['accepted'],
             'referral_code' => ['nullable', 'string', 'max:16'],
+            'issue_token' => ['sometimes', 'boolean'],
         ], [
             'data_consent.accepted' => 'You must accept how your data is processed before creating an account.',
         ]);
@@ -71,10 +78,20 @@ class AuthController extends Controller
             ]);
         }
 
-        return response()->json([
+        $payload = [
             'message' => 'Account created. Please check your email to verify your address, then log in.',
             'email_verified' => $user->hasVerifiedEmail(),
-        ], 201);
+        ];
+
+        // Only for apps that ask: older ones ignore it and sign in instead.
+        if ($request->boolean('issue_token')) {
+            $user->refresh();
+            $payload['message'] = 'Account created. Enter the code we emailed you.';
+            $payload['token'] = $user->createToken('flutter-app')->plainTextToken;
+            $payload['user'] = $this->userPayload($user);
+        }
+
+        return response()->json($payload, 201);
     }
 
     public function login(Request $request): JsonResponse
@@ -284,6 +301,18 @@ class AuthController extends Controller
             'message' => 'Verification link sent.',
             'email_verified' => false,
         ]);
+    }
+
+    /** POST /api/email/verify-code - the 6-digit code from the verification email. */
+    public function verifyEmailCode(Request $request, EmailVerificationService $verification): JsonResponse
+    {
+        $request->validate(['code' => ['required', 'digits:6']]);
+
+        $error = $verification->verifyCode($request->user(), (string) $request->input('code'));
+
+        return $error === null
+            ? response()->json(['message' => 'Your email address is verified.', 'email_verified' => true])
+            : response()->json(['message' => $error, 'email_verified' => false], 422);
     }
 
     /**
