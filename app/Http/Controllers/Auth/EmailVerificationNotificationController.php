@@ -39,7 +39,7 @@ class EmailVerificationNotificationController extends Controller
             $seconds = RateLimiter::availableIn($key);
 
             return back()->withErrors([
-                'verification' => "Please wait {$seconds}s before requesting another link.",
+                'verification' => "Please wait {$seconds}s before requesting another code.",
             ]);
         }
 

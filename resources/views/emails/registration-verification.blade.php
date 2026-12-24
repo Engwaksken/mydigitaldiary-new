@@ -17,8 +17,16 @@
     <tr><td style="padding:12px 40px 38px;">
         <div style="font-size:22px;font-weight:700;line-height:1.4;margin-bottom:16px;">Hi {{ $recipientName !== '' ? $recipientName : 'there' }},</div>
         <div style="font-size:16px;line-height:1.7;color:#4b5563;margin-bottom:22px;">
-            Welcome to {{ $siteName }}. Please verify your email address to finish securing your account.
+            Welcome to {{ $siteName }}. {{ $code ? 'Enter this code to verify your email address and open your diary.' : 'Please verify your email address to finish securing your account.' }}
         </div>
+        @if ($code)
+            <div style="text-align:center;margin-bottom:12px;">
+                <div style="display:inline-block;padding:16px 28px;border-radius:12px;background:#f4f7f6;border:1px solid #e5e7eb;color:#111827;font-size:32px;font-weight:800;letter-spacing:8px;">{{ $code }}</div>
+            </div>
+            <div style="font-size:14px;line-height:1.6;color:#6b7280;text-align:center;margin-bottom:24px;">
+                The code works for {{ $codeHours }} hours. Never share it with anyone.<br>Not near the app? Use this button instead:
+            </div>
+        @endif
         <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin:0 auto 28px;">
             <tr><td bgcolor="{{ $primaryColor }}" style="border-radius:8px;background:{{ $primaryColor }};">
                 <a href="{{ $verificationUrl }}" style="display:inline-block;padding:14px 28px;color:#ffffff;text-decoration:none;font-size:16px;font-weight:700;border-radius:8px;background:{{ $primaryColor }};">Verify My Email</a>

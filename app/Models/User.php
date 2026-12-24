@@ -302,7 +302,9 @@ class User extends Authenticatable implements MustVerifyEmail
     /** The branded "Verify your email" message instead of Laravel's plain default. */
     public function sendEmailVerificationNotification(): void
     {
-        $this->notify(new \App\Notifications\RegistrationVerificationNotification());
+        $this->notify(new \App\Notifications\RegistrationVerificationNotification(
+            app(\App\Services\EmailVerificationService::class)->issueCode($this)
+        ));
     }
 
     public function markEmailVerifiedByOtp(): void

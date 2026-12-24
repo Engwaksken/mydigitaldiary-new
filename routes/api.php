@@ -53,7 +53,8 @@ use Illuminate\Support\Facades\Route;
 |
 | Every route below except register/login/verify-otp/resend-otp requires
 | a Sanctum Bearer token (Authorization: Bearer {token}), obtained from
-| POST /api/verify-otp. All but me/logout/email/verification-* also require
+| POST /api/verify-otp (or, for a new account that asks for one, from
+| register). All but me/logout/email/* also require
 | a verified email address ('verified.api'). There is no CSRF/session concern here at all —
 | unlike the web app's cookie-based auth, this is stateless token auth,
 | the same mechanism a Flutter HTTP client naturally works with.
@@ -70,13 +71,15 @@ Route::post('biometric/login', [BiometricAuthController::class, 'login'])
 
 // Signed in but NOT necessarily verified. These are the only protected
 // endpoints an unverified user can call: who am I, sign out, resend the
-// verification email and poll whether it has been verified yet. Everything
-// else sits behind 'verified.api' (403, code=email_unverified).
+// verification email, enter its code and poll whether it has been verified
+// yet. Everything else sits behind 'verified.api' (403, code=email_unverified).
 Route::middleware(['auth:sanctum', 'mobile.idempotent'])->group(function () {
     Route::get('me', [AuthController::class, 'me']);
     Route::post('logout', [AuthController::class, 'logout']);
     Route::post('email/verification-notification', [AuthController::class, 'resendVerification'])
         ->middleware('throttle:6,1');
+    Route::post('email/verify-code', [AuthController::class, 'verifyEmailCode'])
+        ->middleware('throttle:10,1');
     Route::get('email/verification-status', [AuthController::class, 'verificationStatus']);
 });
 
