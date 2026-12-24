@@ -140,6 +140,16 @@ class PersonalGoalController extends ApiCrudController
         return $response;
     }
 
+    /** The tick on a goal: done, or back to in progress. */
+    public function toggle(Request $request, int $id): JsonResponse
+    {
+        $data = $request->validate(['completed' => 'required|boolean']);
+        $goal = PersonalGoal::where('user_id', $request->user()->id)->findOrFail($id);
+        $goal->update(['status' => $data['completed'] ? 'completed' : 'in_progress']);
+
+        return response()->json($goal->fresh());
+    }
+
     /**
      * Apply optional module filtering to the goal listing.
      */

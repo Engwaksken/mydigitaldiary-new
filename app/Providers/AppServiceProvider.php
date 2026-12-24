@@ -266,7 +266,12 @@ class AppServiceProvider extends ServiceProvider
                 $current = $model->personal_goal_id ?? null;
                 $original = method_exists($model, 'getOriginal') ? $model->getOriginal('personal_goal_id') : null;
                 $service = app(\App\Services\GoalProgressService::class);
-                if ($current) $service->recalculate((int)$current);
+                // Unticking work reopens a completed goal; other edits do not.
+                $isDone = fn ($status, $ticked): bool => (bool) $ticked || in_array($status, ['completed', 'done'], true);
+                $workUndone = $model->exists
+                    && $isDone($model->getOriginal('status'), $model->getOriginal('is_completed'))
+                    && ! $isDone($model->status, $model->is_completed);
+                if ($current) $service->recalculate((int)$current, workUndone: $workUndone);
                 if ($original && (int)$original !== (int)$current) $service->recalculate((int)$original);
             } catch (\Throwable $e) { report($e); }
         };
@@ -277,7 +282,11 @@ class AppServiceProvider extends ServiceProvider
 
         \App\Models\PersonalGoal::saved(function ($goal): void {
             try {
-                if (Schema::hasTable('personal_goals')) app(\App\Services\GoalProgressService::class)->recalculate($goal);
+                if (Schema::hasTable('personal_goals')) {
+                    // Not set yet on a new goal, so any progress counts as growth.
+                    $previous = $goal->getRawOriginal('progress_percent');
+                    app(\App\Services\GoalProgressService::class)->recalculate($goal, $previous === null ? 0 : (int) $previous);
+                }
             } catch (\Throwable $e) { report($e); }
         });
 

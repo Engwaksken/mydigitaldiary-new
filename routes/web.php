@@ -433,6 +433,7 @@ Route::middleware(['auth', 'verified', \App\Http\Middleware\EnsureSubscribedOrOr
             ->name('share-card');
     });
     Route::get('/goals-next-actions', \App\Http\Controllers\GoalIntelligenceController::class)->name('goal-intelligence');
+    Route::patch('/personal-goals/{id}/toggle', [\App\Http\Controllers\PersonalGoalController::class, 'toggle'])->whereNumber('id')->name('personal-goals.toggle');
     Route::get('/personal-goals/{goal}/progress', [\App\Http\Controllers\GoalProgressController::class, 'show'])->name('personal-goals.progress');
     Route::post('/personal-goals/{goal}/milestones', [\App\Http\Controllers\GoalProgressController::class, 'storeMilestone'])->name('personal-goals.milestones.store');
     Route::patch('/personal-goals/{goal}/milestones/{milestone}/toggle', [\App\Http\Controllers\GoalProgressController::class, 'toggleMilestone'])->name('personal-goals.milestones.toggle');

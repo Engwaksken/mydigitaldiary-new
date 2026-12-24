@@ -243,7 +243,7 @@ abstract class CrudController extends Controller
                 'module' => $goalModule,
                 'active' => (clone $goalQuery)->whereIn('status', ['not_started','in_progress'])->count(),
                 'completed' => (clone $goalQuery)->where('status', 'completed')->count(),
-                'average' => (int) round((clone $goalQuery)->avg('progress_percent') ?? 0),
+                'average' => \App\Models\PersonalGoal::averageProgress(clone $goalQuery),
                 'latest' => (clone $goalQuery)->whereIn('status', ['not_started','in_progress'])->orderByRaw("CASE priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END")->orderBy('target_date')->first(),
             ];
         }

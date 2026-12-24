@@ -247,6 +247,7 @@ Route::middleware(['auth:sanctum', 'verified.api', 'free-plan.api', 'mobile.idem
 
     Route::get('goal-intelligence', [\App\Http\Controllers\Api\GoalIntelligenceController::class, 'show']);
     Route::get('personal-goals/{goal}/execution', [\App\Http\Controllers\Api\GoalExecutionController::class, 'show']);
+    Route::patch('personal-goals/{id}/toggle', [\App\Http\Controllers\Api\PersonalGoalController::class, 'toggle'])->whereNumber('id');
     Route::get('personal-goals/{goal}/progress', [\App\Http\Controllers\Api\GoalProgressController::class, 'show']);
     Route::post('personal-goals/{goal}/milestones', [\App\Http\Controllers\Api\GoalProgressController::class, 'storeMilestone']);
     Route::patch('personal-goals/{goal}/milestones/{milestone}/toggle', [\App\Http\Controllers\Api\GoalProgressController::class, 'toggleMilestone']);

@@ -73,6 +73,26 @@ class PersonalGoalController extends CrudController
         return $response;
     }
 
+    /** The tick on a goal: done, or back to in progress. */
+    public function toggle(Request $request, int $id)
+    {
+        $goal=PersonalGoal::where('user_id',$request->user()->id)->findOrFail($id);
+        $completed=$request->boolean('completed');
+        $goal->update(['status'=>$completed?'completed':'in_progress']);
+
+        return back()->with('success',$completed?'Goal completed. Well done!':'Goal reopened.');
+    }
+
+    public function destroy(Request $request, int $id)
+    {
+        $response=parent::destroy($request,$id);
+
+        // The goal's own page is gone, so "back" would be a 404.
+        return $request->boolean('from_goal_page')
+            ? redirect()->route('personal-goals.index')->with('success','Goal deleted.')
+            : $response;
+    }
+
     public function index(Request $request)
     {
         try {
@@ -93,7 +113,7 @@ class PersonalGoalController extends CrudController
         return [
             ['label'=>'Active','value'=>(string)(clone $q)->whereIn('status',['not_started','in_progress'])->count(),'icon'=>'fa-solid fa-bullseye','color'=>'violet'],
             ['label'=>'Completed','value'=>(string)(clone $q)->where('status','completed')->count(),'icon'=>'fa-solid fa-circle-check','color'=>'emerald'],
-            ['label'=>'Average progress','value'=>((int)round((clone $q)->avg('progress_percent') ?? 0)).'%','icon'=>'fa-solid fa-chart-line','color'=>'sky'],
+            ['label'=>'Average progress','value'=>PersonalGoal::averageProgress(clone $q).'%','icon'=>'fa-solid fa-chart-line','color'=>'sky'],
         ];
     }
 

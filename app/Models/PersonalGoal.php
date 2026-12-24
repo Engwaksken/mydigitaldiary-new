@@ -2,6 +2,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class PersonalGoal extends Model
 {
@@ -25,5 +26,30 @@ class PersonalGoal extends Model
     protected function setProgressPercentAttribute($value): void
     {
         $this->attributes['progress_percent'] = $value === null ? 0 : (int) $value;
+    }
+
+    /**
+     * A completed goal reads as 100% everywhere. The column keeps the
+     * progress it had, so unticking a goal brings that back.
+     */
+    protected function getProgressPercentAttribute($value): int
+    {
+        return ($this->attributes['status'] ?? null) === 'completed' ? 100 : (int) $value;
+    }
+
+    protected static function booted(): void
+    {
+        // The edit form of a completed goal sends back the 100 it was shown.
+        static::updating(function (self $goal): void {
+            if ($goal->getRawOriginal('status') === 'completed' && (int) $goal->getAttributes()['progress_percent'] === 100) {
+                $goal->attributes['progress_percent'] = $goal->getRawOriginal('progress_percent');
+            }
+        });
+    }
+
+    /** Average progress of the goals in $query, counting completed ones as 100%. */
+    public static function averageProgress($query): int
+    {
+        return (int) round((float) $query->avg(DB::raw("CASE WHEN status = 'completed' THEN 100 ELSE progress_percent END")));
     }
 }

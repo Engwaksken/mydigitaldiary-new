@@ -67,7 +67,8 @@ class PersonalHealthGoalProgressService
 
         $status=(string)$goal->status;
         if ($status!=='paused') {
-            if ($progress>0 && $status==='not_started') $status='in_progress';
+            // Only when progress grew, so a goal set back to "Not started" stays there.
+            if ($progress>(int)$goal->progress_percent && $status==='not_started') $status='in_progress';
             if ($progress>=100 && $goal->target_date && Carbon::parse($goal->target_date,$tz)->startOfDay()->lte($today)) {
                 $status='completed';
             }

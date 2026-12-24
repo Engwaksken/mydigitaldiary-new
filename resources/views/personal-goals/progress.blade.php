@@ -5,6 +5,7 @@
     $progress = (int)($snapshot['progress'] ?? $goal->progress_percent ?? 0);
     $components = $snapshot['components'] ?? [];
 @endphp
+@include('personal-goals._backdrop')
 <div class="max-w-6xl mx-auto space-y-5">
     <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -13,7 +14,18 @@
             <h1 class="text-2xl font-bold text-slate-900">{{ $goal->title }}</h1>
             @if($goal->description)<p class="text-sm text-slate-500 mt-1 max-w-3xl">{{ $goal->description }}</p>@endif
         </div>
-        <a href="{{ route('personal-goals.index', ['module'=>$goal->module]) }}" class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700">Edit goal</a>
+        <div class="flex flex-wrap items-center gap-2">
+            <div class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700">
+                @include('personal-goals._done-checkbox', ['label' => 'Completed'])
+            </div>
+            <a href="{{ route('personal-goals.index', ['module'=>$goal->module]) }}" class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700">Edit goal</a>
+            <form method="POST" action="{{ route('personal-goals.destroy', $goal) }}" onsubmit="return confirm('Delete this goal with its milestones, check-ins and reflections?')">
+                @csrf
+                @method('DELETE')
+                <input type="hidden" name="from_goal_page" value="1">
+                <button class="px-4 py-2 rounded-xl border border-rose-200 bg-white text-sm font-semibold text-rose-600"><i class="fa-regular fa-trash-can mr-1" aria-hidden="true"></i>Delete</button>
+            </form>
+        </div>
     </div>
 
     <section class="grid md:grid-cols-[1.3fr_.7fr] gap-4">

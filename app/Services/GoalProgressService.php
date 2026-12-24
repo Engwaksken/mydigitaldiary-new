@@ -52,12 +52,13 @@ class GoalProgressService
         } elseif ($components) {
             $automatic = (int) round(array_sum($components) / count($components));
         } else {
-            $automatic = (int) ($goal->progress_percent ?? 0);
+            $automatic = (int) ($goal->getAttributes()['progress_percent'] ?? 0);
         }
         $automatic = min(100, max(0, $automatic));
 
         return [
-            'progress' => $automatic,
+            'progress' => $goal->status === 'completed' ? 100 : $automatic,
+            'calculated' => $automatic,
             'components' => $components,
             'milestones_total' => $milestones->count(),
             'milestones_completed' => $milestones->where('status','completed')->count(),
@@ -67,20 +68,28 @@ class GoalProgressService
         ];
     }
 
-    public function recalculate(PersonalGoal|int|null $goal): ?PersonalGoal
+    /**
+     * Updates the stored progress. The status only follows when progress has
+     * grown since $previous (default: the stored value), so a status the user
+     * picked is never undone just by saving or opening the goal. A completed
+     * goal reopens only when $workUndone, e.g. a milestone was unticked.
+     */
+    public function recalculate(PersonalGoal|int|null $goal, ?int $previous = null, bool $workUndone = false): ?PersonalGoal
     {
         if (!$goal) return null;
         $goal = $goal instanceof PersonalGoal ? $goal->fresh() : PersonalGoal::find($goal);
         if (!$goal) return null;
 
         $snapshot = $this->snapshot($goal);
-        $progress = (int)$snapshot['progress'];
+        $progress = (int)$snapshot['calculated'];
+        $stored = (int)$goal->getAttributes()['progress_percent'];
+        $grew = $progress > ($previous ?? $stored);
         $status = $goal->status;
-        if ($progress >= 100) $status = 'completed';
-        elseif ($status === 'completed' && $progress < 100) $status = 'in_progress';
-        elseif ($progress > 0 && $status === 'not_started') $status = 'in_progress';
+        if ($status === 'completed') $status = $workUndone && $progress < 100 ? 'in_progress' : 'completed';
+        elseif ($grew && $progress >= 100) $status = 'completed';
+        elseif ($grew && $status === 'not_started') $status = 'in_progress';
 
-        if ((int)$goal->progress_percent !== $progress || $goal->status !== $status) {
+        if ($stored !== $progress || $goal->status !== $status) {
             PersonalGoal::withoutEvents(function () use ($goal, $progress, $status) {
                 $goal->forceFill(['progress_percent'=>$progress, 'status'=>$status])->save();
             });
@@ -106,7 +115,7 @@ class GoalProgressService
         }
 
         $status = 'on_track';
-        if ($progress >= 100) $status = 'completed';
+        if ($goal->status === 'completed') $status = 'completed';
         elseif ($target && $target->lt($today)) $status = 'overdue';
         elseif ($expected !== null && $progress >= min(100, $expected + 12)) $status = 'ahead';
         elseif ($expected !== null && $progress + 12 < $expected) $status = 'at_risk';

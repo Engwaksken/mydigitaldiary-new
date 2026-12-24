@@ -679,10 +679,13 @@
                                         </button>
                                     </form>
                                 @endif
+                                @if ($routeName === 'personal-goals' && $pmIsOwner)
+                                    @include('personal-goals._done-checkbox', ['goal' => $item, 'label' => null])
+                                @endif
                                 <div class="min-w-0">
                                     <button type="button"
                                             onclick='openCrudViewModal({{ json_encode($rowValues) }}, {{ $item->id }}, {{ $pmIsOwner ? "true" : "false" }})'
-                                            class="pm-dt-title {{ $routeName === 'meetings' && $item->status === 'completed' ? 'line-through text-slate-400' : '' }}"
+                                            class="pm-dt-title {{ in_array($routeName, ['meetings', 'personal-goals'], true) && $item->status === 'completed' ? 'line-through text-slate-400' : '' }}"
                                             title="View {{ $rowLabel }}">{!! $pmPrimaryHtml !!}</button>
                                     @if (!empty($pmSubParts))
                                         <span class="pm-dt-sub">{!! implode('', $pmSubParts) !!}</span>
@@ -734,6 +737,15 @@
                                         title="Edit {{ $rowLabel }}">
                                     <i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i>
                                     <span class="sr-only">Edit {{ $rowLabel }}</span>
+                                </button>
+                            @endif
+                            @if ($routeName === 'personal-goals' && $pmIsOwner && auth()->user()->hasActiveAccess())
+                                <button type="button"
+                                        onclick='openCrudDeleteModal({{ json_encode(route('personal-goals.destroy', $item->id)) }}, {{ json_encode($rowLabel) }})'
+                                        class="pm-dt-icon-btn text-rose-500"
+                                        title="Delete {{ $rowLabel }}">
+                                    <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
+                                    <span class="sr-only">Delete {{ $rowLabel }}</span>
                                 </button>
                             @endif
                             @if ($pmIsOwner || $routeName === 'meetings')
