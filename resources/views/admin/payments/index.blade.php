@@ -10,7 +10,7 @@
         <h1 class="text-2xl font-bold text-slate-800 tracking-tight">Payments</h1>
     </div>
 
-    <div class="flex gap-2 mb-4 text-sm">
+    <div class="pm-tab-links flex flex-wrap gap-2 mb-4 text-sm">
         <a href="{{ route('admin.payments.index', request()->except(['status', 'page'])) }}"
            class="px-3 py-1 rounded-md {{ !$status ? 'bg-[var(--brand-1)] text-white' : 'bg-white border border-slate-300 text-slate-600' }}">
             All

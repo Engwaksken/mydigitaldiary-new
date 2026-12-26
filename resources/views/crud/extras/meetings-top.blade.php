@@ -25,7 +25,7 @@
         </div>
     </section>
 @endif
-<nav class="mb-3 flex flex-wrap items-center gap-2" aria-label="Filter meetings by date">
+<nav class="pm-tab-links mb-3 flex flex-wrap items-center gap-2" aria-label="Filter meetings by date">
     @foreach (['' => 'All meetings', 'daily' => 'Today', 'weekly' => 'This week', 'monthly' => 'This month'] as $periodValue => $periodLabel)
         @php
             $periodSelected = (string) request('period', '') === $periodValue;
@@ -46,10 +46,10 @@
         </a>
     @endforeach
 </nav>
-<div class="flex flex-wrap gap-2 mb-4">
+<div class="pm-tab-links flex flex-wrap gap-2 mb-4">
     @foreach (['' => 'All', 'scheduled' => 'Upcoming', 'completed' => 'Completed', 'cancelled' => 'Cancelled', 'missed' => 'Missed'] as $value => $label)
         <a href="{{ route('meetings.index', array_merge(request()->except('status_filter', 'page'), $value ? ['status_filter' => $value] : [])) }}"
-           class="px-3 py-1.5 rounded-full text-sm font-medium transition-colors {{ (string) ($statusFilter ?? '') === $value ? 'bg-[var(--brand-1)] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200' }}">
+           class="px-3 py-1.5 rounded-full border text-sm font-medium transition-colors {{ (string) ($statusFilter ?? '') === $value ? 'border-[var(--brand-1)] bg-[var(--brand-1)] text-white' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100' }}">
             {{ $label }}
         </a>
     @endforeach

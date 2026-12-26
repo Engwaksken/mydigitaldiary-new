@@ -151,9 +151,7 @@
         }
 
         .stats-detail-tab[aria-selected="true"] {
-            background: var(--brand-1);
-            color: #fff;
-            box-shadow: 0 5px 12px color-mix(in srgb, var(--brand-1) 20%, transparent);
+            color: var(--brand-1);
         }
 
         .stats-detail-card {
