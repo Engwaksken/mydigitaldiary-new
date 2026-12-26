@@ -324,7 +324,6 @@ class SubscriptionController extends Controller
             ? ($user->getAttribute('auto_renew_network') ?: 'mtn')
             : 'mtn';
 
-        $meetingTranscriptionLimit = (int) ($user->subscriptionPlan?->max_transcription_minutes_per_meeting ?? 60);
 
         return view('subscription.show', [
             'user' => $user,
@@ -346,7 +345,6 @@ class SubscriptionController extends Controller
             'autoRenewEnabled' => $autoRenewEnabled,
             'autoRenewPhone' => $autoRenewPhone,
             'autoRenewNetwork' => $autoRenewNetwork,
-            'meetingTranscriptionLimit' => $meetingTranscriptionLimit,
         ]);
     }
 

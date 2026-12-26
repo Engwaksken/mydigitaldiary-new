@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\MeetingRecording;
+use App\Services\MeetingTranscriptionLimitService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
@@ -24,6 +25,9 @@ class PurgeTranscribedMeetingAudio extends Command
             ->whereNotNull('transcript')
             ->where('transcript', '!=', '')
             ->whereNotNull('audio_path')
+            // Cut short on the free plan: the rest is transcribed after subscribing.
+            ->where(fn ($query) => $query->whereNull('transcription_error')
+                ->orWhereNotIn('transcription_error', MeetingTranscriptionLimitService::LIMIT_MESSAGES))
             ->where('created_at', '<=', now()->subDays(30))
             ->chunkById(100, function ($recordings) use ($disk, &$deleted): void {
                 foreach ($recordings as $recording) {

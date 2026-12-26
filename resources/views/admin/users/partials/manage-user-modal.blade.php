@@ -243,7 +243,7 @@
                             Save capacity
                         </button>
                     </div>
-                    <p class="text-[11px] text-slate-500">Effective now: {{ $managedUser->effectiveTranscriptionCapacityMb() }} MB per recording. A paid recording-quota top-up allows recordings above this cap.</p>
+                    <p class="text-[11px] text-slate-500">Effective now: {{ $managedUser->effectiveTranscriptionCapacityMb() }} MB per recording.</p>
                 </form>
             </section>
 

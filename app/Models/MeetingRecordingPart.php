@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\Ai\AiTextFormatter;
+use App\Services\MeetingTranscriptionLimitService;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 
@@ -36,6 +37,12 @@ class MeetingRecordingPart extends Model
     public function recording()
     {
         return $this->belongsTo(MeetingRecording::class, 'meeting_recording_id');
+    }
+
+    /** Whether the free plan left out some or all of this part. */
+    public function isLimited(): bool
+    {
+        return in_array($this->transcription_error, MeetingTranscriptionLimitService::LIMIT_MESSAGES, true);
     }
 
     protected function transcript(): Attribute

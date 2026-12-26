@@ -411,6 +411,10 @@ Route::middleware(['auth:sanctum', 'verified.api', 'free-plan.api', 'mobile.idem
         ->whereNumber('meeting')->middleware('throttle:5,1')->name('meetings.recordings.store');
     Route::patch('meeting-recordings/{recording}/status', [\App\Http\Controllers\Api\MeetingRecordingController::class, 'updateStatus']);
     Route::post('meeting-recordings/{recording}/stop', [\App\Http\Controllers\Api\MeetingRecordingController::class, 'stop']);
+    // Long recordings upload a part every 30 minutes; same JSON as the web app.
+    Route::post('meeting-recordings/{recording}/parts', [\App\Http\Controllers\MeetingRecordingController::class, 'storePart'])->middleware('throttle:30,1');
+    Route::post('meeting-recordings/{recording}/parts/finish', [\App\Http\Controllers\MeetingRecordingController::class, 'finishParts']);
+    Route::get('meeting-recordings/{recording}/transcription-status', [\App\Http\Controllers\MeetingRecordingController::class, 'transcriptionStatus']);
     Route::post('meeting-recordings/{recording}/transcribe', [\App\Http\Controllers\Api\MeetingRecordingController::class, 'transcribe'])->middleware('throttle:5,1');
     Route::put('meeting-recordings/{recording}/transcript', [\App\Http\Controllers\Api\MeetingRecordingController::class, 'updateTranscript']);
     Route::post('meeting-recordings/{recording}/summarize', [\App\Http\Controllers\Api\MeetingRecordingController::class, 'generateSummary'])->middleware('throttle:5,1');
@@ -483,8 +487,8 @@ Route::middleware(['auth:sanctum', 'verified.api', 'free-plan.api', 'mobile.idem
     'month',
 ]);
 
-    Route::apiResource('extra-requests', \App\Http\Controllers\Api\ExtraRequestController::class)->except(['update', 'destroy']);
-    Route::post('extra-requests/{extra_request}/pay', [\App\Http\Controllers\Api\ExtraRequestController::class, 'pay']);
+    // Extra recording minutes are no longer sold; past purchases stay viewable.
+    Route::apiResource('extra-requests', \App\Http\Controllers\Api\ExtraRequestController::class)->only(['index', 'show']);
 
 });
 

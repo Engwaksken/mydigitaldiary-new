@@ -31,12 +31,10 @@
     <p class="text-xs mt-0.5 text-slate-600">
         {{ $plan->isLifetime() ? 'One-time payment' : 'every ' . $plan->periodLabel() }}
     </p>
-    @if (($plan->max_transcription_minutes_per_meeting ?? 0) > 0)
-        <p class="text-xs mt-2 pt-2 border-t text-slate-600" style="border-color: {{ $plan->normalizedHex() }}40;">
-            <i class="fa-solid fa-microphone-lines" aria-hidden="true"></i>
-            Up to {{ number_format($plan->max_transcription_minutes_per_meeting) }} minutes per meeting recording
-        </p>
-    @endif
+    <p class="text-xs mt-2 pt-2 border-t text-slate-600" style="border-color: {{ $plan->normalizedHex() }}40;">
+        <i class="fa-solid fa-microphone-lines" aria-hidden="true"></i>
+        Full transcripts of your meetings, whatever their length
+    </p>
     @if ($plan->category !== 'individual')
         <p class="text-xs mt-2 pt-2 border-t text-slate-600" style="border-color: {{ $plan->normalizedHex() }}40;">
             <i class="fa-solid fa-users" aria-hidden="true"></i>

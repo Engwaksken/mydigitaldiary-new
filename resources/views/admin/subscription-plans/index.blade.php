@@ -63,7 +63,6 @@
                                     <span class="block text-xs text-slate-400 mt-1">{{ $plan->includedExtraRecordingMinutes() }} extra min</span>
                                 @endif
                             @endif
-                            <span class="block text-xs text-slate-500 mt-1">{{ number_format($plan->max_transcription_minutes_per_meeting ?? 60) }} min per meeting</span>
                         </td>
                         <td class="px-4 py-3 text-slate-600">
                             {{ $plan->isLifetime() ? 'Never expires' : 'Every '.$plan->periodLabel() }}

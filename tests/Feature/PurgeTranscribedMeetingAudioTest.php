@@ -23,6 +23,9 @@ class PurgeTranscribedMeetingAudioTest extends TestCase
         $tooRecent = $this->recording($meeting, 'recent.webm', now()->subDays(29), 'completed');
         $failed = $this->recording($meeting, 'failed.webm', now()->subDays(40), 'failed');
 
+        $cutShort = $this->recording($meeting, 'limited.webm', now()->subDays(40), 'completed');
+        $cutShort->update(['transcription_error' => \App\Services\MeetingTranscriptionLimitService::LIMIT_MESSAGE]);
+
         $this->artisan('meetings:purge-transcribed-audio')->assertExitCode(0);
 
         $this->assertNull($eligible->fresh()->audio_path);
@@ -30,6 +33,7 @@ class PurgeTranscribedMeetingAudioTest extends TestCase
         $this->assertFalse(Storage::disk('public')->exists('meeting-recordings/eligible.webm'));
         $this->assertSame('meeting-recordings/recent.webm', $tooRecent->fresh()->audio_path);
         $this->assertSame('meeting-recordings/failed.webm', $failed->fresh()->audio_path);
+        $this->assertSame('meeting-recordings/limited.webm', $cutShort->fresh()->audio_path);
     }
 
     private function recording(Meeting $meeting, string $filename, $createdAt, string $transcriptionStatus): MeetingRecording

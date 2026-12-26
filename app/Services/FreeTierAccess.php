@@ -16,8 +16,10 @@ use Illuminate\Http\Request;
  *  - full use of the daily core: reminders, the daily planner and notes,
  *    so their schedule keeps working and they keep coming back daily.
  *
- * Creating and editing in every other module (finance, health, meetings,
- * AI, invoices, signatures, teams...) stays a paid feature.
+ *  - meetings with recording, and a transcript of the first 30 minutes of
+ *    a few a month (see MeetingTranscriptionLimitService), without AI summaries.
+ *
+ * Creating and editing in every other module (finance, health, AI, invoices, signatures, teams...) stays a paid feature.
  *
  * Suspended accounts never get the free plan. Members of an organization
  * keep the existing rule: their access comes from the owner's plan.
@@ -43,9 +45,9 @@ final class FreeTierAccess
         'meetings.connect.callback',
     ];
 
-    public const FREE_FEATURES_SUMMARY = 'reminders, your daily planner and notes';
+    public const FREE_FEATURES_SUMMARY = 'reminders, your daily planner, notes and 30-minute transcripts of ' . MeetingTranscriptionLimitService::FREE_MEETINGS_PER_MONTH . ' meetings a month';
 
-    public const DENIED_MESSAGE = 'That is a Premium feature. On the free plan you can still view everything you have saved and keep using reminders, your daily planner and notes. Subscribe to unlock everything again.';
+    public const DENIED_MESSAGE = 'That is a Premium feature. On the free plan you can still view everything you have saved and keep using reminders, your daily planner, notes and 30-minute transcripts of ' . MeetingTranscriptionLimitService::FREE_MEETINGS_PER_MONTH . ' meetings a month. Subscribe to unlock everything again.';
 
     public function __construct(
         private readonly OrganizationAccessService $organizations
@@ -84,8 +86,16 @@ final class FreeTierAccess
     ];
 
     /**
-     * Bought extra transcription minutes are paid for separately, so a
-     * free user who has some keeps the meetings modules to use them.
+     * What a free user may do with meetings: schedule them, take notes,
+     * record, and transcribe up to the free limit. AI summaries, audio
+     * editing, emailing notes and calendar sync stay Premium.
+     */
+    private const FREE_MEETING_ROUTES = '~^(meetings(/create|/\{\w+\}(/(edit|toggle|notes|recordings|recordings/upload))?)?'
+        .'|meeting-recordings/\{\w+\}(/(status|stop|parts|parts/finish|transcribe|check-capacity|transcript))?)$~';
+
+    /**
+     * Extra transcription minutes bought before they were withdrawn from
+     * sale keep every meeting feature open until they are used or expire.
      */
     private const MEETING_MODULES = [
         'meetings',
@@ -108,6 +118,12 @@ final class FreeTierAccess
 
         if (in_array($module, self::FREE_MODULES, true)
             || ($isApi && in_array($module, self::FREE_API_SEGMENTS, true))) {
+            return true;
+        }
+
+        $uri = preg_replace('~^api/~', '', (string) $request->route()?->uri());
+
+        if (preg_match(self::FREE_MEETING_ROUTES, $uri) === 1) {
             return true;
         }
 

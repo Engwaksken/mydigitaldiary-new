@@ -151,7 +151,7 @@ class AdminSubscriptionPlanController extends Controller
             'additional_user_price' => ['nullable', 'numeric', 'min:0'],
             'included_extra_recording_minutes' => ['nullable', 'integer', 'min:0'],
             'transcription_capacity_mb' => ['nullable', 'integer', 'min:1', 'max:102400'],
-            'max_transcription_minutes_per_meeting' => ['required', 'integer', 'min:0', 'max:1000000'],
+            'max_transcription_minutes_per_meeting' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'color' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'badge' => ['nullable', 'string', 'max:50'],
             'is_recommended' => ['nullable', 'boolean'],
@@ -201,7 +201,11 @@ class AdminSubscriptionPlanController extends Controller
                 ?? $existingPlan?->included_extra_recording_minutes
                 ?? 0,
             'transcription_capacity_mb' => $data['transcription_capacity_mb'] ?? $existingPlan?->transcription_capacity_mb ?? 30,
-            'max_transcription_minutes_per_meeting' => $data['max_transcription_minutes_per_meeting'],
+            // No longer applied (subscribers get full meetings); still sent to
+            // older app versions, so existing values are kept.
+            'max_transcription_minutes_per_meeting' => $data['max_transcription_minutes_per_meeting']
+                ?? $existingPlan?->max_transcription_minutes_per_meeting
+                ?? 60,
             'color' => strtoupper($data['color']),
             'badge' => array_key_exists('badge', $data)
                 ? $data['badge']

@@ -11,7 +11,7 @@ class AdminIndividualSubscriptionPlanTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_super_admin_plan_form_exposes_tiers_manual_price_and_per_meeting_duration_limit(): void
+    public function test_super_admin_plan_form_exposes_tiers_and_manual_price_without_a_transcription_length(): void
     {
         $superAdmin = User::factory()->create(['role' => 'admin', 'system_role' => 'super_admin']);
 
@@ -21,7 +21,7 @@ class AdminIndividualSubscriptionPlanTest extends TestCase
             ->assertSee('Gold')
             ->assertSee('Premium')
             ->assertSee('Custom')
-            ->assertSee('max_transcription_minutes_per_meeting')
+            ->assertDontSee('max_transcription_minutes_per_meeting')
             ->assertSee('Flat price');
     }
 

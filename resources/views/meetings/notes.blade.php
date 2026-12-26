@@ -585,19 +585,6 @@
                                                 {{ number_format((float) $recording->file_size_mb, 1) }} MB
                                             </span>
 
-                                            @if($recording->file_size_mb > 30)
-
-                                                <a
-                                                    href="{{ route('extra-requests.create') }}"
-                                                    class="apple-btn rounded-xl px-3 py-2 text-xs font-bold"
-                                                    data-top-up-link
-                                                >
-                                                    <i class="fa-solid fa-plus mr-1"></i>
-                                                    Top-up
-                                                </a>
-
-                                            @endif
-
                                         @endif
 
                                     </div>
@@ -621,7 +608,7 @@
 
 
                             {{-- Long recordings are transcribed part by part in the background --}}
-                            @if($recording->status === 'completed' && $recording->transcription_status === 'processing' && ! $recording->transcript)
+                            @if($recording->status === 'completed' && $recording->transcription_status === 'processing')
 
                                 <div
                                     class="meeting-recording-message info mt-4"
@@ -635,19 +622,26 @@
                                     </span>
                                 </div>
 
-                            @elseif($recording->transcription_status === 'failed' && $recording->transcription_error && ! $recording->transcript)
+                            @elseif($recording->transcription_status === 'failed' && $recording->transcription_error && ! $recording->isTranscriptLimited())
 
                                 <div class="meeting-recording-message error mt-4" role="status">
                                     {{ $recording->transcription_error }}
+                                </div>
 
-                                    @if(str_contains(strtolower($recording->transcription_error), 'per-meeting transcription limit'))
+                            @elseif($recording->isTranscriptLimited())
+
+                                <div class="meeting-recording-message info mt-4" role="status" data-transcript-limited>
+                                    @if(auth()->user()->hasActiveAccess())
+                                        This meeting was not fully transcribed on the free plan.
+                                        Press Transcribe &amp; Summarise to transcribe the full recording.
+                                    @else
+                                        {{ $recording->transcription_error }}
                                         <a
-                                            href="{{ route('extra-requests.create') }}"
-                                            class="apple-btn mt-3 inline-flex rounded-xl px-3 py-2 text-xs font-bold"
-                                            data-top-up-link
+                                            href="{{ route('subscription.show') }}"
+                                            class="btn-primary mt-3 inline-flex rounded-xl px-3 py-2 text-xs font-bold text-white"
                                         >
-                                            <i class="fa-solid fa-plus mr-1"></i>
-                                            Top up recording quota
+                                            <i class="fa-solid fa-lock-open mr-1" aria-hidden="true"></i>
+                                            Subscribe for the full transcript
                                         </a>
                                     @endif
                                 </div>
@@ -691,6 +685,10 @@
                             {{-- Actions --}}
                             <div class="mt-4 flex flex-wrap items-center gap-2">
 
+                                @php
+                                    $canSummarise = auth()->user()->hasActiveAccess() || auth()->user()->availableExtraRecordingQuotaMinutes() > 0;
+                                @endphp
+
                                 @if($recording->audio_path)
 
                                     <a
@@ -704,7 +702,7 @@
 
 <form
                                         method="POST"
-                                        action="{{ route('meeting-recordings.process', $recording) }}"
+                                        action="{{ route($canSummarise ? 'meeting-recordings.process' : 'meeting-recordings.transcribe', $recording) }}"
                                         class="flex flex-wrap items-center gap-2 transcribe-form"
                                         data-recording-id="{{ $recording->id }}"
                                         data-check-capacity-url="{{ route('meeting-recordings.check-capacity', $recording) }}"
@@ -739,7 +737,7 @@
                                             class="btn-primary rounded-xl px-3 py-2 text-xs font-bold text-white transcribe-submit-btn"
                                         >
                                             <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>
-                                            Transcribe & Summarise
+                                            {{ $canSummarise ? 'Transcribe & Summarise' : 'Transcribe' }}
                                         </button>
 
                                     </form>
@@ -3780,7 +3778,7 @@ document.addEventListener(
         const PART_SECONDS =
             Math.max(
                 60,
-                Number(@json(config('meeting_recordings.part_seconds', 1200))) || 1200
+                Number(@json(config('meeting_recordings.part_seconds', 1800))) || 1800
             );
 
         let recorderOptions =
@@ -6595,6 +6593,7 @@ document.addEventListener(
             form.addEventListener('submit', async function(event) {
                 const submitBtn = form.querySelector('.transcribe-submit-btn');
                 const checkUrl = form.dataset.checkCapacityUrl;
+                const submitLabel = submitBtn.innerHTML;
 
                 if (!checkUrl) return;
 
@@ -6623,15 +6622,12 @@ document.addEventListener(
                         form.submit();
                     } else {
                         submitBtn.disabled = false;
-                        submitBtn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Transcribe & Summarise';
+                        submitBtn.innerHTML = submitLabel;
 
                         let title = 'Cannot Transcribe';
                         switch (data.reason) {
-                            case 'quota_exceeded':
-                                title = 'Quota Exceeded';
-                                break;
-                            case 'file_too_large':
-                                title = 'File Too Large';
+                            case 'subscription_required':
+                                title = 'Subscribe for the full transcript';
                                 break;
                             case 'openai_not_configured':
                                 title = 'Service Unavailable';
@@ -6646,7 +6642,7 @@ document.addEventListener(
                 } catch (e) {
                     console.error('Capacity check failed:', e);
                     submitBtn.disabled = false;
-                    submitBtn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Transcribe & Summarise';
+                    submitBtn.innerHTML = submitLabel;
                     alert('Failed to check transcription capacity. Please try again.');
                 }
             });
@@ -6660,13 +6656,6 @@ document.addEventListener(
             if (data.file_size_mb !== undefined) {
                 detailsHtml += `<p class="text-sm text-slate-600">File size: ${data.file_size_mb} MB</p>`;
             }
-            if (data.has_active_access !== undefined) {
-                detailsHtml += `<p class="text-sm text-slate-600">Active subscription: ${data.has_active_access ? 'Yes' : 'No'}</p>`;
-            }
-            if (data.extra_minutes_remaining !== undefined) {
-                detailsHtml += `<p class="text-sm text-slate-600">Extra minutes remaining: ${data.extra_minutes_remaining}</p>`;
-            }
-
             const modalHtml = `
                 <dialog id="transcription-capacity-modal" class="meeting-simple-dialog">
                     <div class="meeting-simple-dialog-card">
@@ -6681,19 +6670,12 @@ document.addEventListener(
                         </header>
                         <div class="meeting-dialog-body">
                             ${detailsHtml ? `<div class="mb-4 p-3 bg-slate-50 rounded-xl">${detailsHtml}</div>` : ''}
-                            <div class="text-sm text-slate-600">
-                                <p>To transcribe recordings, you need either:</p>
-                                <ul class="list-disc pl-5 mt-2 space-y-1">
-                                    <li>An active subscription</li>
-                                    <li>Extra recording quota minutes (top-up)</li>
-                                </ul>
-                            </div>
                         </div>
                         <footer class="meeting-dialog-footer">
                             <button type="button" data-close-capacity-modal class="apple-btn rounded-xl px-4 py-2.5 text-sm font-bold">OK</button>
-                            ${data.reason === 'quota_exceeded' || data.reason === 'file_too_large' ? `
+                            ${data.reason === 'subscription_required' ? `
                                 <a href="{{ route('subscription.show') }}" class="btn-primary rounded-xl px-5 py-2.5 text-sm font-bold text-white">
-                                    <i class="fa-solid fa-plus mr-1"></i> Get More Minutes
+                                    <i class="fa-solid fa-lock-open mr-1"></i> See plans
                                 </a>
                             ` : ''}
                         </footer>

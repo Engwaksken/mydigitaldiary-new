@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\FreeTranscriptionLimitException;
 use App\Models\Meeting;
 use App\Models\MeetingRecording;
 use App\Models\User;
@@ -52,23 +53,20 @@ class MeetingRecordingStopTranscriptionTest extends TestCase
         $this->assertTrue(Storage::disk('public')->exists($recording->audio_path));
     }
 
-    public function test_per_meeting_limit_failure_persists_safe_message_without_provider_exception(): void
+    public function test_free_plan_limit_is_stored_as_a_subscribe_message(): void
     {
         [$user, $recording] = $this->setupRecording();
         Storage::fake('public');
         $this->mock(TranscriptionService::class)->shouldReceive('transcribe')->once()
-            ->andThrow(new RuntimeException('Per-meeting transcription limit exceeded: secret provider details'));
+            ->andThrow(new FreeTranscriptionLimitException());
 
         $this->actingAs($user)->postJson(route('meeting-recordings.stop', $recording), [
             'recording' => UploadedFile::fake()->createWithContent('meeting.webm', str_repeat('a', 2048)),
             'duration_seconds' => 15,
-        ])->assertSuccessful()
-            ->assertJson(['ok' => true, 'transcription_status' => 'failed'])
-            ->assertJsonMissing(['message' => 'Per-meeting transcription limit exceeded: secret provider details']);
+        ])->assertSuccessful()->assertJson(['ok' => true, 'transcription_status' => 'failed']);
 
-        $recording->refresh();
-        $this->assertSame('failed', $recording->transcription_status);
-        $this->assertSame('This meeting exceeds the per-meeting transcription limit. Top up your recording quota to transcribe longer meetings.', $recording->transcription_error);
+        $this->assertTrue($recording->refresh()->isTranscriptLimited());
+        $this->assertStringContainsString('Subscribe', $recording->transcription_error);
     }
 
     public function test_storage_failure_releases_claim_so_a_later_stop_can_succeed(): void

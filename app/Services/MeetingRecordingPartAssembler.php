@@ -61,7 +61,20 @@ class MeetingRecordingPartAssembler
             $updates['audio_path'] = $combinedAudio;
         }
 
-        $failed = $parts->where('transcription_status', 'failed');
+        // Parts beyond the free plan's 30 minutes are left out, not broken:
+        // the user still gets the transcript of everything before them.
+        $limited = $parts->contains(fn (MeetingRecordingPart $part) => $part->isLimited());
+        $failed = $parts->where('transcription_status', 'failed')
+            ->reject(fn (MeetingRecordingPart $part) => $part->isLimited());
+
+        if ($failed->isEmpty() && $limited && ! $parts->contains('transcription_status', 'completed')) {
+            $recording->update($updates + [
+                'transcription_status' => 'failed',
+                'transcription_error' => $parts->first(fn (MeetingRecordingPart $part) => $part->isLimited())->transcription_error,
+            ]);
+
+            return;
+        }
 
         if ($failed->isNotEmpty()) {
             $recording->update($updates + [
@@ -78,7 +91,7 @@ class MeetingRecordingPartAssembler
             'transcript' => $transcript,
             'transcript_segments' => $segments,
             'transcription_status' => 'completed',
-            'transcription_error' => null,
+            'transcription_error' => $limited ? MeetingTranscriptionLimitService::LIMIT_MESSAGE : null,
         ]);
 
         MeetingAuditLog::record(
@@ -88,10 +101,10 @@ class MeetingRecordingPartAssembler
             'Combined from ' . $parts->count() . ' parts'
         );
 
-        // Part audio is only kept for retrying failed parts; once the full
-        // audio exists and every part is transcribed it is redundant.
+        // Part audio is only kept for transcribing the part again; once the
+        // full audio exists, fully transcribed parts do not need it.
         if ($combinedAudio !== null) {
-            $this->deletePartAudio($parts, $combinedAudio);
+            $this->deletePartAudio($parts->reject(fn (MeetingRecordingPart $part) => $part->isLimited()), $combinedAudio);
         }
     }
 

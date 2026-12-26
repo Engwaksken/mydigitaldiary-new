@@ -9,94 +9,12 @@ use App\Models\User;
 use App\Models\UserExtraRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use RuntimeException;
 
 class ApplyExtraRequestService
 {
     /** Days purchased extra minutes stay usable, counted from when they are applied. */
     public const QUOTA_VALIDITY_DAYS = 30;
-
-    public function __construct(
-        private readonly IoTecPayService $iotecPayService
-    ) {}
-
-    public function createRequest(User $user, array $data): UserExtraRequest
-    {
-        return DB::transaction(function () use ($user, $data) {
-            $quotaAmount = (int) ($data['quota_amount'] ?? 60);
-            $amount = (float) ($data['amount'] ?? ($quotaAmount * 100)); // default rate per minute or package
-            $currency = strtoupper($data['currency'] ?? $user->preferredCurrencyCode());
-
-            return UserExtraRequest::create([
-                'user_id' => $user->id,
-                'request_type' => $data['request_type'] ?? 'extra_recording_quota',
-                'description' => $data['description'] ?? "Extra {$quotaAmount} minutes recording quota",
-                'status' => 'pending',
-                'amount' => $amount,
-                'currency' => $currency,
-                'quota_amount' => $quotaAmount,
-                'quota_used' => 0,
-                'expires_at' => now()->addDays(self::QUOTA_VALIDITY_DAYS),
-            ]);
-        });
-    }
-
-    public function initiatePayment(UserExtraRequest $request, array $paymentData): array
-    {
-        $user = $request->user;
-        $externalId = 'ex-req-' . $request->id . '-' . Str::random(8);
-
-        $payload = [
-            'external_id' => $externalId,
-            'amount' => (float) $request->amount,
-            'currency' => $request->currency,
-            'payer' => $paymentData['payer'] ?? $paymentData['phone_number'] ?? '',
-            'payer_name' => $paymentData['payer_name'] ?? $user->name,
-            'payer_note' => "Extra quota payment for request #{$request->id}",
-            'payee_note' => 'My Digital Diary Extra Quota',
-            'redirect_url' => $paymentData['redirect_url'] ?? route('extra-requests.show', $request),
-        ];
-
-        $channel = strtolower($paymentData['channel'] ?? $paymentData['payment_channel'] ?? 'mobile_money');
-
-        if ($channel === 'card' && $this->iotecPayService->supportsCard()) {
-            $response = $this->iotecPayService->collectCard($payload);
-        } else {
-            $response = $this->iotecPayService->collectMobileMoney($payload);
-        }
-
-        $iotecRequestId = $response['id'] ?? $response['requestId'] ?? null;
-        $status = strtolower($response['status'] ?? 'pending');
-        $cardRedirectUrl = $response['redirectUrl'] ?? $response['card_redirect_url'] ?? null;
-
-        $transaction = IoTecSubscriptionTransaction::create([
-            'user_id' => $user->id,
-            'external_id' => $externalId,
-            'iotec_request_id' => $iotecRequestId,
-            'payment_channel' => $channel,
-            'payer' => $payload['payer'],
-            'amount' => $request->amount,
-            'currency' => $request->currency,
-            'status' => $status,
-            'status_code' => $response['statusCode'] ?? null,
-            'status_message' => $response['statusMessage'] ?? null,
-            'card_redirect_url' => $cardRedirectUrl,
-            'gateway_response' => $response,
-            'paid_at' => $status === 'success' ? now() : null,
-        ]);
-
-        $request->update([
-            'iotec_transaction_id' => $transaction->id,
-        ]);
-
-        return [
-            'request' => $request->fresh(),
-            'transaction' => $transaction,
-            'card_redirect_url' => $cardRedirectUrl,
-            'gateway_response' => $response,
-        ];
-    }
 
     public function handleWebhook(array $payload): UserExtraRequest
     {

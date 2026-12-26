@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 use App\Services\Ai\AiTextFormatter;
+use App\Services\MeetingTranscriptionLimitService;
 
 class MeetingRecording extends Model
 {
@@ -53,6 +54,27 @@ class MeetingRecording extends Model
 
             return is_array($summary) ? AiTextFormatter::normalize($summary) : null;
         });
+    }
+
+    /** Whether the free plan left out the end of this recording's transcript. */
+    public function isTranscriptLimited(): bool
+    {
+        return in_array($this->transcription_error, MeetingTranscriptionLimitService::LIMIT_MESSAGES, true);
+    }
+
+    /**
+     * Save a TranscriptionService result.
+     *
+     * @param  array{transcript:string, segments:array<int,mixed>, limited?:bool}  $result
+     */
+    public function saveTranscription(array $result): void
+    {
+        $this->update([
+            'transcript' => $result['transcript'],
+            'transcript_segments' => $result['segments'],
+            'transcription_status' => 'completed',
+            'transcription_error' => ($result['limited'] ?? false) ? MeetingTranscriptionLimitService::LIMIT_MESSAGE : null,
+        ]);
     }
 
     public function audioUrl(): ?string

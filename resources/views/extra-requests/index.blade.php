@@ -7,11 +7,8 @@
     <div class="flex items-center justify-between">
         <div>
             <h1 class="text-2xl font-bold text-slate-900">Extra Recording Quota Requests</h1>
-            <p class="text-sm text-slate-600">Request and manage additional transcription and recording minutes.</p>
+            <p class="text-sm text-slate-600">Extra minutes are no longer sold: a subscription transcribes your meetings in full. Minutes you already have still work.</p>
         </div>
-        <a href="{{ route('extra-requests.create') }}" class="inline-flex items-center px-4 py-2 bg-[var(--brand-1)] text-white text-sm font-medium rounded-lg shadow hover:opacity-90">
-            <i class="fa-solid fa-plus mr-2"></i> Request Extra Quota
-        </a>
     </div>
 
     @if (session('success'))

@@ -62,29 +62,6 @@
             </div>
         @endif
 
-        @if(auth()->id() === $extraRequest->user_id && $extraRequest->status === 'pending' && (! $extraRequest->iotecTransaction || $extraRequest->iotecTransaction->status !== 'success'))
-            <div class="border-t border-slate-200 pt-4">
-                <h3 class="text-md font-semibold text-slate-800 mb-3">Complete Payment via ioTec</h3>
-                <form action="{{ route('extra-requests.pay', $extraRequest) }}" method="POST" class="space-y-4">
-                    @csrf
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Payment Channel</label>
-                        <select name="payment_channel" class="w-full rounded-lg border-slate-300">
-                            <option value="mobile_money">Mobile Money (MTN / Airtel)</option>
-                            <option value="card">Credit / Debit Card</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Phone Number / Payer ID</label>
-                        <input type="text" name="payer" value="{{ old('payer', auth()->user()->phone ?? '') }}" class="w-full rounded-lg border-slate-300" placeholder="e.g. 256770000000" required>
-                    </div>
-                    <button type="submit" class="w-full py-3 bg-[var(--brand-1)] text-white font-medium rounded-lg shadow hover:opacity-90">
-                        Pay Now with ioTec
-                    </button>
-                </form>
-            </div>
-        @endif
-
         @if(auth()->user()->isAdmin())
             <div class="border-t border-slate-200 pt-4 flex gap-3">
                 @if($extraRequest->status === 'pending')

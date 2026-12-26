@@ -12,30 +12,16 @@ class ExtraRequestTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_user_can_create_extra_recording_quota_request(): void
+    public function test_extra_minutes_can_no_longer_be_bought(): void
     {
-        $user = User::factory()->create([
-            'subscription_status' => 'active',
-            'subscription_expires_at' => now()->addMonth(),
-        ]);
+        $user = User::factory()->create(['subscription_status' => 'active', 'subscription_expires_at' => null]);
 
-        $response = $this->actingAs($user)->post(route('extra-requests.store'), [
-            'quota_amount' => 120,
-            'amount' => 9000,
-            'currency' => 'UGX',
-            'description' => 'Extra meeting recording minutes.',
-        ]);
+        $this->actingAs($user)->get('/extra-requests/create')->assertRedirect('/subscription');
+        $this->actingAs($user)->post('/extra-requests', ['quota_amount' => 120, 'amount' => 9000])->assertStatus(405);
+        $this->actingAs($user, 'sanctum')->postJson('/api/extra-requests', ['quota_amount' => 120, 'amount' => 9000])->assertStatus(405);
 
-        $request = UserExtraRequest::firstOrFail();
-
-        $response->assertRedirect(route('extra-requests.show', $request));
-        $this->assertDatabaseHas('user_extra_requests', [
-            'user_id' => $user->id,
-            'quota_amount' => 120,
-            'amount' => 9000,
-            'currency' => 'UGX',
-            'status' => 'pending',
-        ]);
+        $this->assertDatabaseCount('user_extra_requests', 0);
+        $this->actingAs($user)->get(route('extra-requests.index'))->assertOk();
     }
 
     public function test_applying_extra_request_adds_remaining_minutes_and_casts_expiry(): void
@@ -79,12 +65,9 @@ class ExtraRequestTest extends TestCase
         $this->assertTrue($user->extra_quota_expires_at->isSameDay(now()->addDays(30)));
         $this->assertSame(120, $user->availableExtraRecordingQuotaMinutes());
 
-        // A meeting needing all 120 extra minutes beyond the plan allowance can now be reserved.
-        $includedMinutes = $user->hasActiveAccess()
-            ? (int) ($user->subscriptionPlan?->max_transcription_minutes_per_meeting ?? 60)
-            : 0;
-        $usage = app(\App\Services\MeetingTranscriptionLimitService::class)
-            ->reserve($user, ($includedMinutes + 120) * 60);
+        // The free 30 minutes plus all 120 purchased ones cover this meeting.
+        $user->forceFill(['subscription_status' => 'expired', 'trial_ends_at' => now()->subDay()])->save();
+        $usage = app(\App\Services\MeetingTranscriptionLimitService::class)->reserve($user, 150 * 60);
         $this->assertSame(120, $usage->extra_minutes);
         $this->assertSame(0, $user->fresh()->extra_recording_quota_minutes);
     }

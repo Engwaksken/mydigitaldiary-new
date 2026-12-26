@@ -77,6 +77,23 @@ class FreePlanRetentionTest extends TestCase
         $this->assertDatabaseMissing('expenses', ['user_id' => $user->id]);
     }
 
+    public function test_free_plan_can_record_meetings_but_not_summarise_them(): void
+    {
+        $user = $this->expiredUser();
+        $meeting = \App\Models\Meeting::factory()->create(['user_id' => $user->id]);
+
+        $this->actingAs($user)->get(route('meetings.create'))->assertOk();
+        $id = $this->actingAs($user)->postJson(route('meetings.recordings.store', $meeting), ['consent' => true])
+            ->assertOk()->json('recording_id');
+        $this->actingAs($user, 'sanctum')->postJson("/api/meetings/{$meeting->id}/recordings", ['consent' => true])->assertOk();
+
+        foreach (["/api/meeting-recordings/{$id}/summarize", "/api/meeting-recordings/{$id}/segments"] as $url) {
+            $this->postJson($url)->assertStatus(402)->assertJson(['code' => 'premium_required']);
+        }
+        $this->actingAs($user)->postJson(route('meetings.notes.email', $meeting))->assertStatus(403);
+        $this->actingAs($user)->postJson(route('meeting-recordings.process', $id))->assertStatus(403);
+    }
+
     public function test_suspended_user_gets_no_free_plan(): void
     {
         $user = $this->expiredUser(['suspended_at' => now()]);

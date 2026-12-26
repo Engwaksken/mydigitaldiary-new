@@ -8,7 +8,10 @@ use App\Models\MeetingAuditLog;
 use App\Models\MeetingRecording;
 use App\Models\User;
 use App\Services\Ai\AiCredentialResolver;
+use App\Services\MeetingRecordingPartTranscriber;
 use App\Services\MeetingSummaryService;
+use App\Services\MeetingTranscriptionErrorMessage;
+use App\Services\MeetingTranscriptionLimitService;
 use App\Services\TranscriptionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -16,7 +19,6 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use App\Models\MeetingRecordingSegment;
 use App\Models\MeetingRecordingPart;
-use App\Jobs\TranscribeMeetingRecordingPart;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -24,9 +26,6 @@ use Illuminate\Support\Facades\Log;
 
 class MeetingRecordingController extends Controller
 {
-    private const TRANSCRIPTION_FAILURE_MESSAGE =
-            'We could not transcribe this recording. Please try again with a supported audio file within your transcription capacity.';
-
     private function authorizeMeeting(Request $request, Meeting $meeting): void
     {
         abort_unless(
@@ -439,19 +438,17 @@ class MeetingRecordingController extends Controller
         $transcriptionMessage = 'Transcription completed successfully.';
 
         try {
-            $result = app(TranscriptionService::class)->transcribe(
+            $recording->saveTranscription(app(TranscriptionService::class)->transcribe(
                 $request->user(),
                 $recording->audio_path,
                 'auto',
-                (int) $recording->duration_seconds
-            );
+                (int) $recording->duration_seconds,
+                (int) $recording->id
+            ));
 
-            $recording->update([
-                'transcript' => $result['transcript'],
-                'transcript_segments' => $result['segments'],
-                'transcription_status' => 'completed',
-                'transcription_error' => null,
-            ]);
+            if ($recording->isTranscriptLimited()) {
+                $transcriptionMessage = $recording->transcription_error;
+            }
 
             MeetingAuditLog::record(
                 $recording->meeting_id,
@@ -461,18 +458,7 @@ class MeetingRecordingController extends Controller
         } catch (\Throwable $e) {
             report($e);
 
-            $rawMessage = strtolower((string) $e->getMessage());
-            $transcriptionMessage = self::TRANSCRIPTION_FAILURE_MESSAGE;
-            if (str_contains($rawMessage, 'per-meeting transcription limit')) {
-                $transcriptionMessage = str_contains($rawMessage, 'expired')
-                    ? 'This meeting exceeds the per-meeting transcription limit, and your extra recording minutes have expired.'
-                    : 'This meeting exceeds the per-meeting transcription limit. Top up your recording quota to transcribe longer meetings.';
-            } elseif (str_contains($rawMessage, 'maximum content size limit exceeded') || str_contains($rawMessage, '413')) {
-                $transcriptionMessage = 'The recording is still too large for the transcription service after compression. Please split it into shorter sections and try again.';
-            } elseif (str_contains($rawMessage, 'top up')) {
-                $transcriptionMessage = 'The recording is too large. Please top up your recording quota to complete full transcription.';
-            }
-
+            $transcriptionMessage = MeetingTranscriptionErrorMessage::from($e);
             $transcriptionStatus = 'failed';
             $recording->update([
                 'transcription_status' => 'failed',
@@ -509,64 +495,27 @@ class MeetingRecordingController extends Controller
         }
 
         $user = $request->user();
-        $hasActive = $user->hasActiveAccess();
-        $extraMinutes = $user->availableExtraRecordingQuotaMinutes();
-        $extraExpires = $user->extra_quota_expires_at;
-        $hasExtraQuota = $extraMinutes > 0 && (is_null($extraExpires) || $extraExpires->isFuture());
-        $canTranscribe = $hasActive || $hasExtraQuota;
-
-        $disk = Storage::disk('public');
-        $fileSizeBytes = 0;
-        if ($recording->audio_path && $disk->exists($recording->audio_path)) {
-            $fileSizeBytes = $disk->size($recording->audio_path) ?? 0;
-        }
-        $fileSizeMb = round($fileSizeBytes / (1024 * 1024), 1);
+        $details = ['file_size_mb' => $recording->file_size_mb];
 
         $resolvedKey = app(AiCredentialResolver::class)->resolveForUser($user, 'openai');
-        $apiKey = is_array($resolvedKey) ? (string) ($resolvedKey['api_key'] ?? '') : '';
-        $openAiConfigured = $apiKey !== '';
 
-        if (! $openAiConfigured) {
-            return response()->json([
+        if (! is_array($resolvedKey) || (string) ($resolvedKey['api_key'] ?? '') === '') {
+            return response()->json($details + [
                 'can_transcribe' => false,
                 'reason' => 'openai_not_configured',
                 'message' => 'OpenAI transcription is not available. Please ask the administrator to configure OpenAI under AI Settings.',
-                'has_active_access' => $hasActive,
-                'extra_minutes_remaining' => $extraMinutes,
-                'file_size_mb' => $fileSizeMb,
             ]);
         }
 
-        if (! $canTranscribe) {
-            return response()->json([
+        if (app(MeetingTranscriptionLimitService::class)->needsSubscription($user, $recording)) {
+            return response()->json($details + [
                 'can_transcribe' => false,
-                'reason' => 'quota_exceeded',
-                'message' => 'Transcription requires an active subscription or extra recording quota minutes.',
-                'has_active_access' => $hasActive,
-                'extra_minutes_remaining' => $extraMinutes,
-                'file_size_mb' => $fileSizeMb,
+                'reason' => 'subscription_required',
+                'message' => app(MeetingTranscriptionLimitService::class)->limitMessage($user, (int) $recording->id),
             ]);
         }
 
-        $capacityMb = $user->effectiveTranscriptionCapacityMb();
-        if ($fileSizeBytes > $user->effectiveTranscriptionCapacityBytes() && $extraMinutes === 0) {
-            return response()->json([
-                'can_transcribe' => false,
-                'reason' => 'file_too_large',
-                'message' => "The recording is {$fileSizeMb} MB, which exceeds your {$capacityMb} MB limit. Please top up your recording quota to transcribe larger files.",
-                'has_active_access' => $hasActive,
-                'extra_minutes_remaining' => $extraMinutes,
-                'file_size_mb' => $fileSizeMb,
-            ]);
-        }
-
-        return response()->json([
-            'can_transcribe' => true,
-            'has_active_access' => $hasActive,
-            'extra_minutes_remaining' => $extraMinutes,
-            'extra_quota_expires_at' => $extraExpires?->toIso8601String(),
-            'file_size_mb' => $fileSizeMb,
-        ]);
+        return response()->json($details + ['can_transcribe' => true]);
     }
 
     /*
@@ -583,6 +532,12 @@ class MeetingRecordingController extends Controller
             $request,
             $recording
         );
+
+        if (app(MeetingTranscriptionLimitService::class)->needsSubscription($request->user(), $recording)) {
+            return back()->withErrors([
+                'transcription' => app(MeetingTranscriptionLimitService::class)->limitMessage($request->user(), (int) $recording->id),
+            ]);
+        }
 
         if ($retry = $this->retryFailedParts($recording)) {
             return $retry;
@@ -616,26 +571,13 @@ class MeetingRecordingController extends Controller
         ]);
 
         try {
-            $result =
-                app(
-                    TranscriptionService::class
-                )->transcribe(
-                    $request->user(),
-                    $recording->audio_path,
-                    $language,
-                    (int) $recording->duration_seconds
-                );
-
-            $recording->update([
-                'transcript' =>
-                    $result['transcript'],
-
-                'transcript_segments' =>
-                    $result['segments'],
-
-                'transcription_status' =>
-                    'completed',
-            ]);
+            $recording->saveTranscription(app(TranscriptionService::class)->transcribe(
+                $request->user(),
+                $recording->audio_path,
+                $language,
+                (int) $recording->duration_seconds,
+                (int) $recording->id
+            ));
 
             MeetingAuditLog::record(
                 $recording->meeting_id,
@@ -654,19 +596,7 @@ class MeetingRecordingController extends Controller
         } catch (\Throwable $e) {
             report($e);
 
-            $errorMessage = self::TRANSCRIPTION_FAILURE_MESSAGE;
-
-            $rawMessage = strtolower((string) $e->getMessage());
-            if (str_contains($rawMessage, 'per-meeting transcription limit')) {
-                $errorMessage = $e->getMessage();
-            } elseif (
-                str_contains($rawMessage, 'maximum content size limit exceeded')
-                || str_contains($rawMessage, '413')
-            ) {
-                $errorMessage = 'The recording is still too large for the transcription service after compression. Please split it into shorter sections and try again.';
-            } elseif (str_contains($rawMessage, 'top up')) {
-                $errorMessage = 'The recording is too large. Please top up your recording quota to complete full transcription.';
-            }
+            $errorMessage = MeetingTranscriptionErrorMessage::from($e);
 
             $recording->update([
                 'transcription_status' =>
@@ -813,6 +743,12 @@ class MeetingRecordingController extends Controller
             $recording
         );
 
+        if (app(MeetingTranscriptionLimitService::class)->needsSubscription($request->user(), $recording)) {
+            return back()->withErrors([
+                'transcription' => app(MeetingTranscriptionLimitService::class)->limitMessage($request->user(), (int) $recording->id),
+            ]);
+        }
+
         if ($retry = $this->retryFailedParts($recording)) {
             return $retry;
         }
@@ -840,7 +776,7 @@ class MeetingRecordingController extends Controller
             ?? 'auto';
 
         try {
-            if (! $recording->transcript) {
+            if (! $recording->transcript || $recording->isTranscriptLimited()) {
                 $recording->update([
                     'transcription_status' =>
                         'processing',
@@ -849,26 +785,13 @@ class MeetingRecordingController extends Controller
                         null,
                 ]);
 
-                $result =
-                    app(
-                        TranscriptionService::class
-                    )->transcribe(
-                        $request->user(),
-                        $recording->audio_path,
-                        $language,
-                        (int) $recording->duration_seconds
-                    );
-
-                $recording->update([
-                    'transcript' =>
-                        $result['transcript'],
-
-                    'transcript_segments' =>
-                        $result['segments'],
-
-                    'transcription_status' =>
-                        'completed',
-                ]);
+                $recording->saveTranscription(app(TranscriptionService::class)->transcribe(
+                    $request->user(),
+                    $recording->audio_path,
+                    $language,
+                    (int) $recording->duration_seconds,
+                    (int) $recording->id
+                ));
 
                 MeetingAuditLog::record(
                     $recording->meeting_id,
@@ -920,10 +843,7 @@ class MeetingRecordingController extends Controller
                 $recording->transcription_status
                 === 'processing'
             ) {
-                $rawMessage = strtolower((string) $e->getMessage());
-                $message = str_contains($rawMessage, 'per-meeting transcription limit')
-                    ? $e->getMessage()
-                    : self::TRANSCRIPTION_FAILURE_MESSAGE;
+                $message = MeetingTranscriptionErrorMessage::from($e);
                 $recording->update([
                     'transcription_status' =>
                         'failed',
@@ -1599,7 +1519,7 @@ class MeetingRecordingController extends Controller
             ]);
         }
 
-        $this->dispatchPartTranscription($part);
+        app(MeetingRecordingPartTranscriber::class)->dispatch($part);
 
         return response()->json([
             'ok' => true,
@@ -1692,7 +1612,7 @@ class MeetingRecordingController extends Controller
             && ! in_array($recording->transcription_status, ['completed', 'failed'], true)
         ) {
             try {
-                app(\App\Services\MeetingRecordingPartTranscriber::class)->processNext($recording);
+                app(MeetingRecordingPartTranscriber::class)->processNext($recording);
             } catch (\Throwable $e) {
                 report($e);
             }
@@ -1719,47 +1639,23 @@ class MeetingRecordingController extends Controller
      */
     private function retryFailedParts(MeetingRecording $recording): ?RedirectResponse
     {
-        $parts = $recording->parts()->get();
-
-        if ($parts->isEmpty() || $recording->transcript) {
+        if ($recording->transcript && ! $recording->isTranscriptLimited()) {
             return null;
         }
 
-        $retry = $parts->where('transcription_status', 'failed')->filter(fn ($part) => $part->audio_path);
+        $retried = app(MeetingRecordingPartTranscriber::class)->retryIncomplete($recording);
 
-        if ($retry->isEmpty()) {
-            if ($parts->whereIn('transcription_status', ['pending', 'processing'])->isNotEmpty()) {
-                return back()->with('success', 'This recording is still being transcribed. The transcript will appear here shortly.');
-            }
-
-            return null;
+        if ($retried === 0) {
+            return $recording->parts()->whereIn('transcription_status', ['pending', 'processing'])->exists()
+                ? back()->with('success', 'This recording is still being transcribed. The transcript will appear here shortly.')
+                : null;
         }
-
-        foreach ($retry as $part) {
-            app(\App\Services\MeetingRecordingPartTranscriber::class)->requeueFailed($part);
-            $this->dispatchPartTranscription($part);
-        }
-
-        $recording->update(['transcription_status' => 'processing', 'transcription_error' => null]);
 
         return back()->with(
             'success',
-            'Retrying ' . $retry->count() . ' part' . ($retry->count() === 1 ? '' : 's')
+            'Transcribing ' . $retried . ' remaining part' . ($retried === 1 ? '' : 's')
             . ' of this recording. The full transcript will appear here when done.'
         );
-    }
-
-    private function dispatchPartTranscription(MeetingRecordingPart $part): void
-    {
-        // Without a queue worker, run after the response so the upload made
-        // during the meeting still returns immediately.
-        if (config('queue.default') === 'sync') {
-            TranscribeMeetingRecordingPart::dispatchAfterResponse($part->id);
-
-            return;
-        }
-
-        TranscribeMeetingRecordingPart::dispatch($part->id);
     }
 
     /*
@@ -1946,7 +1842,9 @@ class MeetingRecordingController extends Controller
                 $request->user(),
                 $segment->audio_path,
                 $language,
-                (int) $segment->duration_seconds
+                (int) $segment->duration_seconds,
+                (int) $segment->meeting_recording_id,
+                (int) $segment->start_seconds
             );
 
             $segment->update([
@@ -1969,14 +1867,7 @@ class MeetingRecordingController extends Controller
         } catch (\Throwable $e) {
             report($e);
 
-            $errorMessage = self::TRANSCRIPTION_FAILURE_MESSAGE;
-
-            $rawMessage = strtolower((string) $e->getMessage());
-            if (str_contains($rawMessage, 'per-meeting transcription limit')) {
-                $errorMessage = $e->getMessage();
-            } elseif (str_contains($rawMessage, 'top up')) {
-                $errorMessage = 'The recording is too large. Please top up your recording quota to complete full transcription.';
-            }
+            $errorMessage = MeetingTranscriptionErrorMessage::from($e);
 
             $segment->update([
                 'transcription_status' => 'failed',

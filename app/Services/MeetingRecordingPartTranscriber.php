@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\TranscribeMeetingRecordingPart;
 use App\Models\MeetingRecording;
 use App\Models\MeetingRecordingPart;
 use Illuminate\Support\Facades\DB;
@@ -89,7 +90,8 @@ class MeetingRecordingPartTranscriber
                 $part->audio_path,
                 'auto',
                 (int) $part->duration_seconds,
-                (int) $recording->getKey()
+                (int) $recording->getKey(),
+                (int) $recording->parts()->where('part_number', '<', $part->part_number)->sum('duration_seconds')
             );
         } catch (Throwable $e) {
             report($e);
@@ -110,7 +112,7 @@ class MeetingRecordingPartTranscriber
             'transcript' => $result['transcript'],
             'transcript_segments' => $result['segments'],
             'transcription_status' => 'completed',
-            'transcription_error' => null,
+            'transcription_error' => ($result['limited'] ?? false) ? MeetingTranscriptionLimitService::LIMIT_MESSAGE : null,
             'processing_started_at' => null,
         ]);
 
@@ -119,8 +121,44 @@ class MeetingRecordingPartTranscriber
         return true;
     }
 
-    /** Put failed parts back in line, with a fresh set of attempts. */
-    public function requeueFailed(MeetingRecordingPart $part): void
+    /**
+     * Queue every part that failed or was left out on the free plan again.
+     * Returns how many parts will be transcribed.
+     */
+    public function retryIncomplete(MeetingRecording $recording): int
+    {
+        $retry = $recording->parts()->whereNotNull('audio_path')->get()
+            ->filter(fn (MeetingRecordingPart $part) => $part->transcription_status === 'failed' || $part->isLimited());
+
+        if ($retry->isEmpty()) {
+            return 0;
+        }
+
+        $recording->update(['transcription_status' => 'processing', 'transcription_error' => null]);
+
+        // Reset them all first so the first one to finish does not see the
+        // others as settled and combine an incomplete transcript.
+        $retry->each(fn (MeetingRecordingPart $part) => $this->requeue($part));
+        $retry->each(fn (MeetingRecordingPart $part) => $this->dispatch($part));
+
+        return $retry->count();
+    }
+
+    public function dispatch(MeetingRecordingPart $part): void
+    {
+        // Without a queue worker, run after the response so the upload made
+        // during the meeting still returns immediately.
+        if (config('queue.default') === 'sync') {
+            TranscribeMeetingRecordingPart::dispatchAfterResponse($part->id);
+
+            return;
+        }
+
+        TranscribeMeetingRecordingPart::dispatch($part->id);
+    }
+
+    /** Put a part back in line, with a fresh set of attempts. */
+    private function requeue(MeetingRecordingPart $part): void
     {
         $part->update([
             'transcription_status' => 'pending',

@@ -63,13 +63,20 @@
         @endforeach
     </div>
 
-    <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
-        <section class="xl:col-span-2 pm-card-bg border border-slate-200 rounded-2xl p-5 shadow-sm">
+    <div>
+        <section class="pm-card-bg border border-slate-200 rounded-2xl p-5 shadow-sm">
             <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-4">
                 <h2 class="font-bold text-lg text-slate-900">Retirement projection</h2>
-                <span class="text-xs rounded-full px-3 py-1 font-medium" style="background:var(--brand-1-tint-10);color:var(--brand-1-dark)">
-                    {{ $metrics['years'] }} years to retirement
-                </span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs rounded-full px-3 py-1 font-medium" style="background:var(--brand-1-tint-10);color:var(--brand-1-dark)">
+                        {{ $metrics['years'] }} years to retirement
+                    </span>
+                    <button type="button" class="btn-primary inline-flex min-h-10 items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white shadow-sm"
+                        onclick="window.dispatchEvent(new CustomEvent('open-modal', { detail: 'retirement-assumptions' }))">
+                        <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+                        Retirement assumptions
+                    </button>
+                </div>
             </div>
 
             <div class="grid sm:grid-cols-2 gap-4">
@@ -122,46 +129,49 @@
             </p>
         </section>
 
-        <section class="pm-card-bg border border-slate-200 rounded-2xl p-5 shadow-sm">
-            <h2 class="font-bold text-lg text-slate-900 mb-1">Retirement assumptions</h2>
-            <p class="text-xs text-slate-500 mb-4">Update the assumptions below and recalculate your projection.</p>
-
-            <form method="POST" action="{{ route('financial-planner.update') }}" class="space-y-4">
-                @csrf
-                @method('PUT')
-
-                @foreach([
-                    ['current_age', 'Current age', 'number'],
-                    ['retirement_age', 'Retirement age', 'number'],
-                    ['current_retirement_savings', 'Retirement savings already set aside', 'number'],
-                    ['monthly_retirement_contribution', 'Monthly contribution (blank = use linked data)', 'number'],
-                    ['expected_annual_return', 'Expected annual return %', 'number'],
-                    ['inflation_rate', 'Inflation %', 'number'],
-                    ['desired_monthly_retirement_income', 'Desired monthly retirement income', 'number'],
-                    ['retirement_years', 'Years in retirement', 'number'],
-                ] as $field)
-                    <div>
-                        <label for="fp-{{ $field[0] }}" class="block text-sm font-medium text-slate-700">{{ $field[1] }}</label>
-                        <input
-                            id="fp-{{ $field[0] }}"
-                            type="{{ $field[2] }}"
-                            step="any"
-                            name="{{ $field[0] }}"
-                            value="{{ old($field[0], $profile->{$field[0]}) }}"
-                            class="pm-input mt-1 @error($field[0]) border-rose-500 @enderror"
-                        >
-                        @error($field[0])
-                            <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
-                        @enderror
-                    </div>
-                @endforeach
-
-                <button type="submit" class="btn-primary w-full inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2.5 font-semibold text-white shadow-sm">
-                    <i class="fa-solid fa-calculator"></i>
-                    Recalculate retirement plan
-                </button>
-            </form>
-        </section>
     </div>
 </div>
+
+{{-- Opens again by itself when a value was rejected, so the error is seen. --}}
+<x-modal name="retirement-assumptions" title="Retirement assumptions" size="lg" :show="$errors->hasAny(['current_age', 'retirement_age', 'current_retirement_savings', 'monthly_retirement_contribution', 'expected_annual_return', 'inflation_rate', 'desired_monthly_retirement_income', 'retirement_years'])" focusable>
+    <p class="text-xs text-slate-500 mb-4">Update the assumptions below and recalculate your projection.</p>
+
+    <form id="retirement-assumptions-form" method="POST" action="{{ route('financial-planner.update') }}" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        @csrf
+        @method('PUT')
+
+        @foreach([
+            ['current_age', 'Current age', 'number'],
+            ['retirement_age', 'Retirement age', 'number'],
+            ['current_retirement_savings', 'Retirement savings already set aside', 'number'],
+            ['monthly_retirement_contribution', 'Monthly contribution (blank = use linked data)', 'number'],
+            ['expected_annual_return', 'Expected annual return %', 'number'],
+            ['inflation_rate', 'Inflation %', 'number'],
+            ['desired_monthly_retirement_income', 'Desired monthly retirement income', 'number'],
+            ['retirement_years', 'Years in retirement', 'number'],
+        ] as $field)
+            <div>
+                <label for="fp-{{ $field[0] }}" class="block text-sm font-medium text-slate-700">{{ $field[1] }}</label>
+                <input
+                    id="fp-{{ $field[0] }}"
+                    type="{{ $field[2] }}"
+                    step="any"
+                    name="{{ $field[0] }}"
+                    value="{{ old($field[0], $profile->{$field[0]}) }}"
+                    class="pm-input mt-1 @error($field[0]) border-rose-500 @enderror"
+                >
+                @error($field[0])
+                    <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                @enderror
+            </div>
+        @endforeach
+    </form>
+
+    <x-slot name="footer">
+        <button type="submit" form="retirement-assumptions-form" class="btn-primary w-full inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2.5 font-semibold text-white shadow-sm">
+            <i class="fa-solid fa-calculator" aria-hidden="true"></i>
+            Recalculate retirement plan
+        </button>
+    </x-slot>
+</x-modal>
 @endsection

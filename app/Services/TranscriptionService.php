@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Exceptions\FreeTranscriptionLimitException;
 use App\Models\SiteSetting;
 use App\Models\User;
 use App\Services\Ai\AiTextFormatter;
@@ -54,15 +55,20 @@ class TranscriptionService
      */
     private const MAX_FILE_SIZE_BYTES = 24_000_000;
 
+    /** The gpt-4o transcription models reject longer audio; whisper-1 accepts it. */
+    private const MAX_REQUEST_SECONDS = 1500;
+
     /**
-     * Transcribe a stored meeting recording.
+     * Transcribe a stored meeting recording, or as much of it as the user's
+     * plan allows ("limited" is true when the end was left out).
      *
-     * $meetingRecordingId is set when transcribing one part of a split
-     * recording, so all parts share one per-meeting minute allowance.
+     * $meetingRecordingId and $startSeconds place this audio within its
+     * meeting: a part or segment starts some way into the recording.
      *
      * @return array{
      *     transcript:string,
-     *     segments:array<int,array<string,mixed>>
+     *     segments:array<int,array<string,mixed>>,
+     *     limited:bool
      * }
      */
     public function transcribe(
@@ -70,19 +76,9 @@ class TranscriptionService
         string $audioPath,
         string $language = 'auto',
         int $durationSeconds = 1,
-        ?int $meetingRecordingId = null
+        ?int $meetingRecordingId = null,
+        int $startSeconds = 0
     ): array {
-        $hasActive = $user->hasActiveAccess();
-        $extraMinutes = (int) ($user->extra_recording_quota_minutes ?? 0);
-        $extraExpires = $user->extra_quota_expires_at;
-        $hasExtraQuota = $extraMinutes > 0 && (is_null($extraExpires) || $extraExpires->isFuture());
-
-        if (! $hasActive && ! $hasExtraQuota) {
-            throw new RuntimeException(
-                'Transcription requires an active subscription or valid extra recording quota minutes.'
-            );
-        }
-
         $apiKey =
             $this->resolveOpenAiApiKey(
                 $user
@@ -145,105 +141,127 @@ class TranscriptionService
             (int) app(AudioDurationProbe::class)->seconds($sourcePath)
         );
 
-        if (
-            $sourceSize > $user->effectiveTranscriptionCapacityBytes()
-            && $user->availableExtraRecordingQuotaMinutes() === 0
-        ) {
-            throw new RuntimeException(
-                'This recording exceeds your transcription capacity. Please top up recording quota or upload a shorter recording.'
-            );
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Prepare audio
-        |--------------------------------------------------------------------------
-        |
-        | Browser MediaRecorder output can occasionally produce WebM/Opus files
-        | that browsers can play but transcription providers reject.
-        |
-         | Only convert unsupported formats or oversized files; re-encoding
-         | every valid recording adds avoidable processing time.
-        |
-        */
-
-        $prepared =
-            $this->prepareAudioFile(
-                $sourcePath,
-                $audioPath,
-                $user
-            );
-
-        $preparedPath =
-            $prepared['path'];
-
-        $preparedName =
-            $prepared['name'];
-
-        $temporary =
-            $prepared['temporary'];
-
         $usageService = app(MeetingTranscriptionLimitService::class);
-        $usageReservation = null;
+        $usage = $usageService->reserve($user, $durationSeconds, $meetingRecordingId, $startSeconds);
 
         try {
-            $usageReservation = $usageService->reserve($user, $durationSeconds, $meetingRecordingId);
+            $result = $this->transcribeFile(
+                $apiKey,
+                $sourcePath,
+                $audioPath,
+                $language,
+                max(1, $durationSeconds),
+                (int) $usage->duration_seconds
+            );
 
-            try {
-                $result = $this->sendToOpenAi(
-                    $apiKey,
-                    $preparedPath,
-                    $preparedName,
-                    $language
-                );
-            } catch (RuntimeException $e) {
-                /*
-                 * A personal key that is out of credits (429) or rejected
-                 * (401/403) must not block transcription. Fall back to the
-                 * shared administrator key when it differs from the key that
-                 * just failed.
-                 */
-                $sharedKey =
-                    $this->resolveSharedOpenAiApiKey();
-
-                if (
-                    $sharedKey !== ''
-                    && $sharedKey !== $apiKey
-                    && $this->isAccountKeyRejection(
-                        $e->getMessage()
-                    )
-                ) {
-                    $result = $this->sendToOpenAi(
-                        $sharedKey,
-                        $preparedPath,
-                        $preparedName,
-                        $language
-                    );
-                } else {
-                    throw $e;
-                }
-            }
-
-            $usageService->complete($usageReservation);
+            $usageService->complete($usage);
 
             return $result;
         } catch (Throwable $e) {
-            if ($usageReservation) {
-                $usageService->release($usageReservation);
-            }
+            $usageService->release($usage);
 
             throw $e;
-        } finally {
-            if (
-                $temporary
-                && is_file(
-                    $preparedPath
-                )
-            ) {
-                @unlink(
-                    $preparedPath
-                );
+        }
+    }
+
+    /**
+     * Send the first $allowedSeconds of the file to the provider, in slices
+     * when it is long, and join the slice transcripts back together.
+     *
+     * @return array{transcript:string, segments:array<int,array<string,mixed>>, limited:bool}
+     */
+    private function transcribeFile(
+        string $apiKey,
+        string $sourcePath,
+        string $audioPath,
+        string $language,
+        int $durationSeconds,
+        int $allowedSeconds
+    ): array {
+        $limited = $allowedSeconds < $durationSeconds;
+        $tooLongForOneRequest = $allowedSeconds > self::MAX_REQUEST_SECONDS;
+
+        if ($limited || $tooLongForOneRequest) {
+            $slicer = app(MeetingAudioSlicer::class);
+            $sliceSeconds = max(60, (int) config('meeting_recordings.provider_slice_seconds', 1200));
+            $slices = $slicer->slice($sourcePath, $allowedSeconds, $sliceSeconds);
+
+            if ($slices !== null) {
+                try {
+                    return $this->transcribeSlices($apiKey, $slices, $sliceSeconds, $language)
+                        + ['limited' => $limited];
+                } finally {
+                    $slicer->delete($slices);
+                }
             }
+
+            // Without FFmpeg the end cannot be left out, and sending the whole
+            // file would give away the part that needs a subscription.
+            if ($limited) {
+                throw new FreeTranscriptionLimitException();
+            }
+        }
+
+        $prepared = $this->prepareAudioFile($sourcePath, $audioPath);
+
+        try {
+            return $this->sendWithKeyFallback(
+                $apiKey,
+                $prepared['path'],
+                $prepared['name'],
+                $language,
+                $tooLongForOneRequest ? ['whisper-1'] : self::MODELS
+            ) + ['limited' => false];
+        } finally {
+            if ($prepared['temporary'] && is_file($prepared['path'])) {
+                @unlink($prepared['path']);
+            }
+        }
+    }
+
+    /**
+     * @param  array<int, string>  $slices
+     * @return array{transcript:string, segments:array<int,array<string,mixed>>}
+     */
+    private function transcribeSlices(string $apiKey, array $slices, int $sliceSeconds, string $language): array
+    {
+        $texts = [];
+        $segments = [];
+
+        foreach ($slices as $index => $slice) {
+            $result = $this->sendWithKeyFallback($apiKey, $slice, 'meeting-recording.mp3', $language, self::MODELS);
+            $texts[] = $result['transcript'];
+
+            foreach ($result['segments'] as $segment) {
+                $segment['start_seconds'] = (int) ($segment['start_seconds'] ?? 0) + $index * $sliceSeconds;
+                $segment['end_seconds'] = (int) ($segment['end_seconds'] ?? 0) + $index * $sliceSeconds;
+                $segments[] = $segment;
+            }
+        }
+
+        return ['transcript' => implode("\n\n", $texts), 'segments' => $segments];
+    }
+
+    /**
+     * A personal key that is out of credits (429) or rejected (401/403) must
+     * not block transcription: fall back to the shared administrator key when
+     * it differs from the key that just failed.
+     *
+     * @param  array<int, string>  $models
+     * @return array{transcript:string, segments:array<int,array<string,mixed>>}
+     */
+    private function sendWithKeyFallback(string $apiKey, string $path, string $name, string $language, array $models): array
+    {
+        try {
+            return $this->sendToOpenAi($apiKey, $path, $name, $language, $models);
+        } catch (RuntimeException $e) {
+            $sharedKey = $this->resolveSharedOpenAiApiKey();
+
+            if ($sharedKey === '' || $sharedKey === $apiKey || ! $this->isAccountKeyRejection($e->getMessage())) {
+                throw $e;
+            }
+
+            return $this->sendToOpenAi($sharedKey, $path, $name, $language, $models);
         }
     }
 
@@ -447,8 +465,7 @@ class TranscriptionService
      */
     private function prepareAudioFile(
         string $sourcePath,
-        string $storedPath,
-        ?\App\Models\User $user = null
+        string $storedPath
     ): array {
         $extension =
             strtolower(
@@ -470,7 +487,7 @@ class TranscriptionService
             )
         ) {
             if ($this->ffmpegAvailable()) {
-                return $this->convertToMp3($sourcePath, $user);
+                return $this->convertToMp3($sourcePath);
             }
 
             throw new RuntimeException(
@@ -485,35 +502,20 @@ class TranscriptionService
 
         /*
          * Validate file size for OpenAI's limit.
-         * If the file is too large, check if the user has extra recording quota minutes.
-         * If they do, FFmpeg will attempt to compress it; otherwise, ask them to top up.
+         * A larger file is compressed below it when FFmpeg is available.
          */
         $fileSize = filesize($sourcePath);
 
         if ($fileSize > self::MAX_FILE_SIZE_BYTES) {
-            if (
-                $this->ffmpegAvailable()
-                &&
-                $user
-                && (
-                    $fileSize <= $user->effectiveTranscriptionCapacityBytes()
-                    || $user->availableExtraRecordingQuotaMinutes() > 0
-                )
-            ) {
-                // The plan/override capacity or an active top-up authorizes
-                // this upload; compress it below the transcription provider's limit.
-                return $this->convertToMp3(
-                    $sourcePath,
-                    $user
-                );
+            if ($this->ffmpegAvailable()) {
+                return $this->convertToMp3($sourcePath);
             }
 
             $sizeMb = round($fileSize / (1024 * 1024), 1);
 
             throw new RuntimeException(
                 "The recording is too large ({$sizeMb} MB) for transcription. "
-                . 'Please top up your recording quota to complete full transcription, '
-                . 'or upload a shorter recording under 30 MB.'
+                . 'Please upload a shorter recording.'
             );
         }
 
@@ -540,8 +542,7 @@ class TranscriptionService
      * }
      */
     private function convertToMp3(
-        string $sourcePath,
-        ?\App\Models\User $user = null
+        string $sourcePath
     ): array {
         $temporaryDirectory =
             storage_path(
@@ -740,12 +741,13 @@ class TranscriptionService
         string $apiKey,
         string $filePath,
         string $filename,
-        string $language
+        string $language,
+        array $models
     ): array {
         $errors = [];
 
         foreach (
-            self::MODELS as $model
+            $models as $model
         ) {
             try {
                 $result =

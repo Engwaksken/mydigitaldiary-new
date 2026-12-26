@@ -108,8 +108,8 @@
                 </p>
 
                 <div class="mb-5 rounded-xl border border-teal-100 bg-teal-50/70 p-4">
-                    <p class="text-sm font-semibold text-teal-900">Meeting transcription limit</p>
-                    <p class="mt-1 text-sm text-teal-800">Your plan includes up to <strong>{{ number_format($meetingTranscriptionLimit) }} minutes per meeting recording</strong>. Extra recording minutes can extend the limit for an individual meeting.</p>
+                    <p class="text-sm font-semibold text-teal-900">Meeting transcription</p>
+                    <p class="mt-1 text-sm text-teal-800">Your meetings are recorded and transcribed <strong>in full</strong>, however long they run.</p>
                 </div>
 
                 @if ($user->subscription_expires_at && $user->subscriptionPlan && ! $user->subscriptionPlan->isLifetime())

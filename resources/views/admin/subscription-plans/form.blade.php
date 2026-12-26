@@ -31,9 +31,9 @@
         @php
             // Open the tab holding a validation error, otherwise Plan.
             $planTab = $errors->hasAny(['category', 'individual_tier']) ? 0
-                : ($errors->hasAny(['pricing_type', 'duration_months', 'discount_percent', 'duration_months_flat', 'flat_price', 'included_seats', 'additional_user_price', 'included_extra_recording_minutes']) ? 1
+                : ($errors->hasAny(['pricing_type', 'duration_months', 'discount_percent', 'duration_months_flat', 'flat_price', 'included_seats', 'additional_user_price']) ? 1
                     : ($errors->hasAny(['color', 'badge']) ? 2
-                        : ($errors->hasAny(['features', 'max_transcription_minutes_per_meeting', 'transcription_capacity_mb']) ? 3 : 0)));
+                        : ($errors->hasAny(['features', 'transcription_capacity_mb']) ? 3 : 0)));
         @endphp
 
         <div class="pm-form-tabs" role="tablist" aria-label="Plan sections" data-pm-form-tabs>
@@ -157,13 +157,6 @@
                         <input type="number" id="additional_user_price" name="additional_user_price" min="0" step="0.01" value="{{ old('additional_user_price', $plan->additional_user_price) }}" placeholder="Blank = no extra members" class="pm-input">
                     </div>
                 </div>
-                <div>
-                    <label for="included_extra_recording_minutes" class="block text-sm font-medium text-slate-700 mb-1">Bonus extra-quota minutes per activation</label>
-                    <input type="number" id="included_extra_recording_minutes" name="included_extra_recording_minutes" min="0" value="{{ old('included_extra_recording_minutes', $plan->included_extra_recording_minutes ?? 0) }}" class="pm-input">
-                    @error('included_extra_recording_minutes')
-                        <p role="alert" class="text-sm text-rose-600 mt-1">{{ $message }}</p>
-                    @enderror
-                </div>
             </div>
         </div>
 
@@ -225,12 +218,6 @@
         </div>
 
         <div class="pm-form-panel" role="tabpanel" id="plan-panel-3" aria-labelledby="plan-tab-3" data-pm-form-panel="3" @if ($planTab !== 3) hidden @endif>
-            <div>
-                <label for="max_transcription_minutes_per_meeting" class="block text-sm font-medium text-slate-700 mb-1">Maximum transcription length per meeting (minutes)</label>
-                <input type="number" id="max_transcription_minutes_per_meeting" name="max_transcription_minutes_per_meeting" min="0" max="1000000" value="{{ old('max_transcription_minutes_per_meeting', $plan->max_transcription_minutes_per_meeting ?? 60) }}" class="pm-input" aria-describedby="meeting-transcription-limit-hint">
-                <p id="meeting-transcription-limit-hint" class="text-xs text-slate-500 mt-1">Maximum duration allowed for a single meeting recording. Extra recording minutes can extend this limit for an individual meeting.</p>
-                @error('max_transcription_minutes_per_meeting') <p role="alert" class="text-sm text-rose-600 mt-1">{{ $message }}</p> @enderror
-            </div>
             <div>
                 <label for="transcription_capacity_mb" class="block text-sm font-medium text-slate-700 mb-1">Maximum transcription recording size (MB)</label>
                 <input type="number" id="transcription_capacity_mb" name="transcription_capacity_mb" min="1" max="102400" value="{{ old('transcription_capacity_mb', $plan->transcription_capacity_mb ?? 30) }}" class="pm-input" aria-describedby="transcription-capacity-hint">

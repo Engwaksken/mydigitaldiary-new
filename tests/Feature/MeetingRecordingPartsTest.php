@@ -6,7 +6,6 @@ use App\Jobs\TranscribeMeetingRecordingPart;
 use App\Models\Meeting;
 use App\Models\MeetingRecording;
 use App\Models\MeetingRecordingPart;
-use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Services\MeetingTranscriptionLimitService;
 use App\Services\TranscriptionService;
@@ -155,7 +154,7 @@ class MeetingRecordingPartsTest extends TestCase
 
                 // Part 2 fails on the first round, then succeeds on retry.
                 if ($part->part_number === 2 && count(array_keys($calls, 2)) === 1) {
-                    throw new RuntimeException('Per-meeting transcription limit exceeded.');
+                    throw new RuntimeException('The meeting recording file could not be found.');
                 }
 
                 return ['transcript' => 'Part ' . $part->part_number, 'segments' => []];
@@ -276,36 +275,65 @@ p2.webm", $recording->fresh()->transcript);
             ->assertJson(['transcription_status' => 'processing', 'parts_completed' => 0]);
     }
 
-    public function test_parts_of_one_recording_share_a_single_per_meeting_allowance(): void
+    public function test_free_plan_keeps_the_first_part_and_transcribes_the_rest_after_subscribing(): void
     {
-        $plan = SubscriptionPlan::query()->create([
-            'key' => 'metered-plan', 'name' => 'Metered', 'category' => 'individual', 'individual_tier' => 'starter',
-            'duration_months' => 1, 'discount_percent' => 0, 'flat_price' => 10,
-            'max_transcription_minutes_per_meeting' => 5, 'transcription_capacity_mb' => 30,
-            'color' => '#475569', 'is_enabled' => true,
-        ]);
-        $user = User::factory()->create([
-            'role' => 'user', 'subscription_status' => 'active', 'subscription_plan_id' => $plan->id,
-            'subscription_started_at' => now()->subDays(2), 'subscription_expires_at' => now()->addDays(28),
-            'extra_recording_quota_minutes' => 0,
-        ]);
-        $meeting = Meeting::factory()->create(['user_id' => $user->id]);
-        $recording = MeetingRecording::query()->create(['meeting_id' => $meeting->id, 'recorded_by_user_id' => $user->id, 'status' => 'recording']);
-        $service = app(MeetingTranscriptionLimitService::class);
+        Storage::fake('public');
+        [$user, $recording] = $this->setupRecording();
+        $user->forceFill(['subscription_status' => 'expired', 'trial_ends_at' => now()->subDay(), 'extra_recording_quota_minutes' => 0])->save();
 
-        $service->complete($service->reserve($user, 240, $recording->id));
+        $limits = app(MeetingTranscriptionLimitService::class);
+        $this->mock(TranscriptionService::class)->shouldReceive('transcribe')
+            ->andReturnUsing(function ($u, $path, $language, $duration, $recordingId, $start) use ($limits) {
+                $limits->complete($limits->reserve($u, $duration, $recordingId, $start));
 
-        try {
-            // 4 + 4 minutes of one 5-minute meeting must need a top-up.
-            $service->reserve($user->fresh(), 240, $recording->id);
-            $this->fail('Splitting a meeting into parts must not grant each part a fresh allowance.');
-        } catch (RuntimeException $exception) {
-            $this->assertStringContainsString('per-meeting transcription limit', strtolower($exception->getMessage()));
+                return ['transcript' => 'From ' . $start, 'segments' => [], 'limited' => false];
+            });
+
+        foreach ([1 => 1801, 2 => 1800, 3 => 600] as $number => $duration) {
+            $this->actingAs($user)->postJson(route('meeting-recordings.parts.store', $recording), [
+                'audio' => $this->audio("part-{$number}.webm"), 'part_number' => $number, 'duration_seconds' => $duration,
+            ])->assertOk();
         }
+        $this->runQueuedJobs();
+        $this->actingAs($user)->postJson(route('meeting-recordings.parts.finish', $recording), ['parts_count' => 3])
+            ->assertOk()->assertJson(['transcription_status' => 'completed']);
 
-        // A different meeting still gets its own allowance.
-        $service->complete($service->reserve($user->fresh(), 240));
-        $this->assertDatabaseCount('transcription_minute_usages', 2);
+        $recording->refresh();
+        $this->assertSame('From 0', $recording->transcript);
+        $this->assertTrue($recording->isTranscriptLimited());
+        $this->assertNotNull($recording->parts()->where('part_number', 2)->value('audio_path'));
+
+        // Pressing Transcribe again on the free plan only asks to subscribe.
+        $this->actingAs($user)->post(route('meeting-recordings.transcribe', $recording))
+            ->assertSessionHasErrors(['transcription' => MeetingTranscriptionLimitService::LIMIT_MESSAGE]);
+        $this->assertSame('completed', $recording->fresh()->transcription_status);
+
+        $user->forceFill(['subscription_status' => 'active', 'subscription_expires_at' => now()->addMonth()])->save();
+        $this->actingAs($user->fresh())->post(route('meeting-recordings.transcribe', $recording))->assertRedirect();
+        $this->runQueuedJobs();
+
+        $recording->refresh();
+        $this->assertSame("From 0\n\nFrom 1801\n\nFrom 3601", $recording->transcript);
+        $this->assertFalse($recording->isTranscriptLimited());
+    }
+
+    public function test_mobile_app_uploads_parts_through_the_api(): void
+    {
+        Storage::fake('public');
+        [$user, $recording] = $this->setupRecording();
+        $this->mock(TranscriptionService::class)->shouldReceive('transcribe')->once()
+            ->andReturn(['transcript' => 'Hello', 'segments' => [], 'limited' => false]);
+        $base = "/api/meeting-recordings/{$recording->id}";
+
+        $this->actingAs($user, 'sanctum')->postJson("$base/parts", [
+            'audio' => $this->audio('part-1.m4a'), 'part_number' => 1, 'duration_seconds' => 1800,
+        ])->assertOk()->assertJson(['ok' => true]);
+        $this->postJson("$base/parts/finish", ['parts_count' => 1])->assertOk();
+        $this->runQueuedJobs();
+
+        $this->getJson("$base/transcription-status")->assertOk()->assertJson(['transcription_status' => 'completed']);
+        $this->getJson("/api/meetings/{$recording->meeting_id}/recordings")
+            ->assertOk()->assertJsonPath('data.0.transcript', 'Hello')->assertJsonPath('data.0.transcript_limited', false);
     }
 
     public function test_deleting_a_recording_removes_part_audio(): void

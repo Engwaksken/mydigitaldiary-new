@@ -21,4 +21,13 @@ class PageBackdropTest extends TestCase
             $this->get(route($route))->assertOk()->assertSee('css/backdrop.css', false);
         }
     }
+
+    public function test_the_drawing_has_no_flag(): void
+    {
+        preg_match_all('~base64,([A-Za-z0-9+/=]+)~', file_get_contents(public_path('css/backdrop.css')), $images);
+
+        $mountains = base64_decode($images[1][1]);
+        $this->assertStringContainsString('#00897b', $mountains);
+        $this->assertStringNotContainsString('#f59e0b', $mountains);
+    }
 }
