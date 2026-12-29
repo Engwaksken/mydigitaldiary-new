@@ -19,6 +19,7 @@ class SocialMediaPlannerController extends Controller
             'period' => ['nullable', 'in:today,week,month,three_months,range,all'],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
+            'status' => ['nullable', 'in:draft,scheduled,ready_to_share,published,failed'],
             'per_page' => ['nullable', 'integer', 'in:10,25,50'],
         ]);
 
@@ -88,7 +89,19 @@ class SocialMediaPlannerController extends Controller
                 break;
         }
 
+        // Counted before the status filter, so every status shows its count.
+        $statusCounts = $request->expectsJson()
+            ? (clone $query)->toBase()
+                ->select('status')
+                ->selectRaw('COUNT(*) as total')
+                ->groupBy('status')
+                ->pluck('total', 'status')
+                ->map(fn ($total) => (int) $total)
+                ->all()
+            : [];
+
         $posts = $query
+            ->when($validated['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
             ->orderByRaw('scheduled_at IS NULL')
             ->orderByDesc('scheduled_at')
             ->orderByDesc('id')
@@ -104,6 +117,7 @@ class SocialMediaPlannerController extends Controller
                 'total' => $posts->total(),
                 'from' => $posts->firstItem(),
                 'to' => $posts->lastItem(),
+                'status_counts' => (object) $statusCounts,
             ]);
         }
 
