@@ -354,7 +354,7 @@ class BudgetController extends Controller
         $created = [];
 
         foreach ($source as $item) {
-            $created[] = Budget::create([
+            $created[] = $copy = Budget::create([
                 'user_id' => $request->user()->id,
                 'source_budget_id' => Schema::hasColumn(
                     'budgets',
@@ -372,6 +372,7 @@ class BudgetController extends Controller
                 'expensed_at' => null,
                 'applied_amount' => 0,
             ]);
+            app(\App\Services\BudgetReminderService::class)->copy($item, $copy);
         }
 
         $this->invalidateInsight($request);
