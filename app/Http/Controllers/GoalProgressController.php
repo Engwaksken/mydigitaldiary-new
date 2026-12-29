@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\GoalMilestone;
 use App\Models\GoalReflection;
 use App\Models\PersonalGoal;
+use App\Services\GoalFundingService;
 use App\Services\GoalProgressService;
 use Illuminate\Http\Request;
 
@@ -16,14 +17,16 @@ class GoalProgressController extends Controller
         return $goal;
     }
 
-    public function show(Request $request, PersonalGoal $goal, GoalProgressService $service)
+    public function show(Request $request, PersonalGoal $goal, GoalProgressService $service, GoalFundingService $funding)
     {
         $goal = $this->owned($request, $goal);
+        $funding->sync([$goal->id]);
         $goal = $service->recalculate($goal) ?? $goal;
         $goal->load(['milestones','annualPlans','dailyTasks','projectTasks','reflections.milestone']);
         return view('personal-goals.progress', [
             'goal'=>$goal,
             'snapshot'=>$service->snapshot($goal),
+            'funding'=>$funding->ready() ? $funding->summary($goal,$request->user()) : null,
             'week'=>$service->weeklyMovement($goal, $request->user()),
             'accountability'=>$service->accountability($goal, $request->user()),
             'learning'=>$service->learning($goal),

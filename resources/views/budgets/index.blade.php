@@ -265,6 +265,9 @@
                                             @if(filled($item->period) && $item->period !== 'monthly')
                                                 <span>{{ ucfirst((string) $item->period) }}</span>
                                             @endif
+                                            @if($item->personal_goal_id && $item->personalGoal)
+                                                <a href="{{ route('personal-goals.progress', $item->personal_goal_id) }}" class="pm-dt-chip" title="Linked goal"><i class="fa-solid fa-bullseye text-[10px]" aria-hidden="true"></i>{{ \Illuminate\Support\Str::limit($item->personalGoal->title, 28) }}</a>
+                                            @endif
                                             @if($budgetNotes !== '')
                                                 <span class="pm-dt-note" title="{{ $budgetNotes }}">{{ \Illuminate\Support\Str::limit($budgetNotes, 90) }}</span>
                                             @elseif(! $isDebtPayment && (! filled($item->period) || $item->period === 'monthly'))
@@ -298,6 +301,7 @@
                                                     data-budget-notes="{{ e((string) $item->notes) }}"
                                                     data-budget-expensed="{{ $isExpensed ? '1' : '0' }}"
                                                     data-budget-application="{{ data_get($item, 'application_type', 'expense') }}"
+                                                    data-budget-goal-id="{{ data_get($item, 'personal_goal_id') }}"
                                                     data-budget-debt-id="{{ data_get($item, 'debt_id') }}"
                                                     onclick="openBudgetFormFromButton(this)"
                                                     class="pm-dt-menu-item"
@@ -361,6 +365,19 @@
                 <label class="block text-sm font-bold mb-1">Month</label>
                 <input id="budget-month-year" name="month_year" type="month" value="{{ $selectedMonth }}" required class="w-full rounded-lg border-slate-300">
             </div>
+
+            @if($goalOptions !== null)
+                <div>
+                    <label for="budget-goal-id" class="block text-sm font-bold mb-1">Link to goal (optional)</label>
+                    <select id="budget-goal-id" name="personal_goal_id" class="w-full rounded-lg border-slate-300">
+                        <option value="">No linked goal</option>
+                        @foreach($goalOptions as $goal)
+                            <option value="{{ $goal['id'] }}">{{ $goal['title'] }}{{ $goal['is_archived'] ? ' (archived)' : '' }}</option>
+                        @endforeach
+                    </select>
+                    <p class="mt-1 text-xs text-slate-500">A budget is a plan, so it does not change the goal's progress. New expenses from it are linked to the goal too.</p>
+                </div>
+            @endif
 
             @if(in_array('application_type', $columns, true))
                 <div>
@@ -568,6 +585,7 @@
             is_expensed: dataset.budgetExpensed === '1',
             application_type: dataset.budgetApplication || 'expense',
             debt_id: dataset.budgetDebtId || '',
+            personal_goal_id: dataset.budgetGoalId || '',
         });
     };
 
@@ -593,6 +611,10 @@
         const application =
             document.getElementById('budget-application-type');
         const debt = document.getElementById('budget-debt-id');
+        const goal = document.getElementById('budget-goal-id');
+
+        // Without an id, item only suggests values for a new budget.
+        if (goal) goal.value = String(item?.personal_goal_id || '');
 
         if (title) {
             title.textContent = isEdit
@@ -611,15 +633,11 @@
         }
 
         if (category) {
-            category.value = isEdit
-                ? String(item.category || '')
-                : '';
+            category.value = String(item?.category || '');
         }
 
         if (amount) {
-            amount.value = isEdit
-                ? String(item.amount || '')
-                : '';
+            amount.value = String(item?.amount || '');
         }
 
         if (period) {
@@ -1001,6 +1019,16 @@
             syncImportJson();
         }
     );
+
+    // "Create budget" on a goal: open the form with suggested values.
+    const goalDraft = @json(($goalOptions ?? collect())->firstWhere('id', request()->integer('goal')));
+    if (goalDraft && !goalDraft.is_archived) {
+        window.openBudgetForm({
+            category: goalDraft.title,
+            amount: @json((float) request()->query('amount', 0) ?: ''),
+            personal_goal_id: goalDraft.id,
+        });
+    }
 })();
 </script>
 @endsection

@@ -51,6 +51,8 @@
         </div>
     </section>
 
+    @includeWhen($funding, 'personal-goals._funding')
+
     <section class="grid lg:grid-cols-[.8fr_1.2fr] gap-4">
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
             @php($acc = $accountability ?? [])

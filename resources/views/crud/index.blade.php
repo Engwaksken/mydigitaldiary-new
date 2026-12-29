@@ -620,6 +620,9 @@
                             if ($item->relationLoaded('budget') && $item->budget) {
                                 $pmSubParts[] = '<span class="pm-dt-chip"><i class="fa-solid fa-wallet text-[10px]" aria-hidden="true"></i>' . e(\Illuminate\Support\Str::limit((string) $item->budget->category, 28)) . '</span>';
                             }
+                            if ($item->relationLoaded('personalGoal') && $item->personalGoal) {
+                                $pmSubParts[] = '<a class="pm-dt-chip" title="Linked goal" href="' . e(route('personal-goals.progress', $item->personal_goal_id)) . '"><i class="fa-solid fa-bullseye text-[10px]" aria-hidden="true"></i>' . e(\Illuminate\Support\Str::limit((string) $item->personalGoal->title, 28)) . '</a>';
+                            }
                             $pmExpenseItemNames = $item->items->pluck('description')->filter(fn ($d) => filled($d))->map(fn ($d) => trim((string) $d))->values();
                             if ($pmExpenseItemNames->isNotEmpty()) {
                                 $pmSubParts[] = '<span title="' . e($pmExpenseItemNames->implode(', ')) . '">' . e($pmExpenseItemNames->count() . ' ' . ($pmExpenseItemNames->count() === 1 ? 'item' : 'items') . ': ' . \Illuminate\Support\Str::limit($pmExpenseItemNames->implode(', '), 48)) . '</span>';

@@ -11,10 +11,22 @@ use Illuminate\Validation\ValidationException;
 
 class BudgetExpenseService
 {
+    /** Goals whose automatic Expense changed; recomputed once at the end. */
+    private array $touchedGoals = [];
+
+    public function __construct(private GoalFundingService $goals)
+    {
+    }
+
+    /**
+     * $goalSnapshot (see goalSnapshot()) keeps the goal of an automatic
+     * Expense that was removed earlier in the same edit.
+     */
     public function apply(
         Budget $budget,
         bool $paid,
-        Carbon|string|null $paidAt = null
+        Carbon|string|null $paidAt = null,
+        ?array $goalSnapshot = null
     ): Budget {
         $this->assertSchema();
 
@@ -22,7 +34,8 @@ class BudgetExpenseService
             ? Carbon::parse($paidAt)->toDateString()
             : now()->toDateString();
 
-        DB::transaction(function () use ($budget, $paid, $date) {
+        DB::transaction(function () use ($budget, $paid, $date, $goalSnapshot) {
+            $this->touchedGoals = [];
             $fresh = Budget::query()
                 ->where('user_id', $budget->user_id)
                 ->lockForUpdate()
@@ -36,11 +49,13 @@ class BudgetExpenseService
                     'expensed_at' => null,
                     'applied_amount' => 0,
                 ])->save();
+                $this->goals->sync($this->touchedGoals);
 
                 return;
             }
 
             if ((bool) $fresh->is_expensed) {
+                $goalSnapshot ??= $this->goalSnapshot($fresh);
                 $this->reverseCurrentApplication($fresh);
                 $fresh->refresh();
             }
@@ -52,7 +67,7 @@ class BudgetExpenseService
                 $this->deleteAutoExpense($fresh);
                 $this->applyDebtPayment($fresh);
             } else {
-                $applied = $this->createOrUpdateExpense($fresh, $date);
+                $applied = $this->createOrUpdateExpense($fresh, $date, $goalSnapshot);
 
                 $fresh->forceFill([
                     'application_type' => 'expense',
@@ -65,6 +80,7 @@ class BudgetExpenseService
                 'is_expensed' => true,
                 'expensed_at' => $date,
             ])->save();
+            $this->goals->sync($this->touchedGoals);
         });
 
         return Budget::query()
@@ -208,11 +224,25 @@ class BudgetExpenseService
         return $id ? (int) $id : null;
     }
 
+    /**
+     * Goal columns of the current automatic Expense, or null without one.
+     * Relinking a paid Budget applies to future Expenses only.
+     */
+    public function goalSnapshot(Budget $budget): ?array
+    {
+        $id = $this->goals->ready() ? $this->autoExpenseId($budget) : null;
+
+        return $id
+            ? (array) DB::table('expenses')->where('id', $id)->first(['personal_goal_id', 'goal_link_source'])
+            : null;
+    }
+
     private function deleteAutoExpense(Budget $budget): void
     {
         $id = $this->autoExpenseId($budget);
 
         if ($id) {
+            $this->touchedGoals[] = $this->goalSnapshot($budget)['personal_goal_id'] ?? null;
             DB::table('expense_items')->where('expense_id', $id)->delete();
             DB::table('expenses')->where('id', $id)->delete();
         }
@@ -260,7 +290,7 @@ class BudgetExpenseService
      * partial Expenses already cover the full Budget, in which case no
      * automatic Expense is kept).
      */
-    private function createOrUpdateExpense(Budget $budget, string $date): float
+    private function createOrUpdateExpense(Budget $budget, string $date, ?array $goalSnapshot = null): float
     {
         $existingId = $this->autoExpenseId($budget);
 
@@ -294,11 +324,17 @@ class BudgetExpenseService
         }
 
         if ($existingId) {
+            $this->touchedGoals[] = $this->goalSnapshot($budget)['personal_goal_id'] ?? null;
             DB::table('expenses')
                 ->where('id', $existingId)
                 ->update($payload);
         } else {
             $payload['created_at'] = now();
+            if ($this->goals->ready()) {
+                $goal = $goalSnapshot ?? $this->goals->inheritedGoal($budget->user, $budget->id);
+                $payload = [...$payload, ...$goal];
+                $this->touchedGoals[] = $goal['personal_goal_id'];
+            }
             $existingId = (int) DB::table('expenses')->insertGetId($payload);
         }
 

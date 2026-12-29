@@ -5,6 +5,7 @@ use App\Http\Controllers\Controller;
 use App\Models\GoalMilestone;
 use App\Models\GoalReflection;
 use App\Models\PersonalGoal;
+use App\Services\GoalFundingService;
 use App\Services\GoalProgressService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,14 +18,16 @@ class GoalProgressController extends Controller
         return $goal;
     }
 
-    public function show(Request $request, PersonalGoal $goal, GoalProgressService $service): JsonResponse
+    public function show(Request $request, PersonalGoal $goal, GoalProgressService $service, GoalFundingService $funding): JsonResponse
     {
         $goal = $this->owned($request,$goal);
+        $funding->sync([$goal->id]);
         $goal = $service->recalculate($goal) ?? $goal;
         $goal->load(['milestones','annualPlans:id,personal_goal_id,title,status,progress_percent,target_date,updated_at','dailyTasks:id,personal_goal_id,title,is_completed,completed_at,start_time,updated_at','projectTasks:id,personal_goal_id,title,status,due_date,updated_at','reflections.milestone']);
         return response()->json(['data'=>[
             'goal'=>$goal->only(['id','module','title','description','progress_percent','status','priority','target_date','current_value','target_value']),
             'snapshot'=>$service->snapshot($goal),
+            'funding'=>$funding->ready() ? $funding->summary($goal,$request->user()) : null,
             'week'=>$service->weeklyMovement($goal,$request->user()),
             'accountability'=>$service->accountability($goal,$request->user()),
             'learning'=>$service->learning($goal),

@@ -58,6 +58,7 @@ class ExpenseBudgetLinkService
                     }
                 })
                 ->withSpending()
+                ->when(Schema::hasColumn('budgets', 'personal_goal_id'), fn ($q) => $q->with('personalGoal:id,title,is_archived'))
                 ->orderByDesc('month_year')
                 ->orderBy('category')
                 ->limit(200)
@@ -109,19 +110,23 @@ class ExpenseBudgetLinkService
     /**
      * Picker options grouped by budget, in display order.
      *
-     * @return array<string, list<array{id:int,category:string,planned:float,remaining:float,label:string}>>
+     * @return array<string, list<array{id:int,category:string,planned:float,remaining:float,label:string,goal_id:?int,goal_title:?string}>>
      */
     public function groupedOptions(User $user, array $alsoInclude = []): array
     {
         $groups = [];
 
         foreach ($this->budgetItemsFor($user, $alsoInclude) as $budget) {
+            // An archived goal takes no new expenses.
+            $goal = $budget->personalGoal?->is_archived ? null : $budget->personalGoal;
             $groups[$this->groupLabel($budget)][] = [
                 'id' => (int) $budget->id,
                 'category' => (string) $budget->category,
                 'planned' => (float) $budget->amount,
                 'remaining' => (float) $budget->remaining_amount,
                 'label' => $this->optionLabel($budget),
+                'goal_id' => $goal?->id,
+                'goal_title' => $goal?->title,
             ];
         }
 

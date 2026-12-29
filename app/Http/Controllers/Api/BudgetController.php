@@ -8,6 +8,8 @@ use App\Models\Debt;
 use App\Services\BudgetExpenseService;
 use App\Services\BudgetImportService;
 use App\Services\DailyInsightService;
+use App\Services\GoalFundingService;
+use App\Services\OfflineConflictGuard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -17,15 +19,19 @@ class BudgetController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
+        // A goal's budgets span months, so that list is not limited to one.
+        $goalId = $request->integer('personal_goal_id');
         $month = (string) $request->query(
             'month',
-            now()->format('Y-m')
+            $goalId ? '' : now()->format('Y-m')
         );
 
         $items = Budget::query()
             ->withSpending()
+            ->with($this->goalRelation())
             ->where('user_id', $request->user()->id)
             ->where('is_archived', false)
+            ->when($goalId, fn ($query) => $query->where('personal_goal_id', $goalId))
             ->when(
                 preg_match('/^\d{4}-\d{2}$/', $month),
                 fn ($query) => $query->where(
@@ -38,6 +44,17 @@ class BudgetController extends Controller
             ->through(fn (Budget $budget) => $budget->appendSpending());
 
         return response()->json($items);
+    }
+
+    /** @return list<string> */
+    private function goalRelation(): array
+    {
+        return app(GoalFundingService::class)->ready() ? ['personalGoal:id,title,module,is_archived'] : [];
+    }
+
+    private function present(Budget $budget): Budget
+    {
+        return $budget->appendSpending()->load($this->goalRelation());
     }
 
     public function debts(Request $request): JsonResponse
@@ -67,6 +84,7 @@ class BudgetController extends Controller
         $budget = Budget::create([
             'user_id' => $request->user()->id,
             ...$this->payload($data),
+            ...$this->goalColumns($request),
             'is_expensed' => false,
             'expensed_at' => null,
             'applied_amount' => 0,
@@ -78,7 +96,7 @@ class BudgetController extends Controller
 
         $this->invalidate($request);
 
-        return response()->json($budget->appendSpending(), 201);
+        return response()->json($this->present($budget), 201);
     }
 
     public function show(
@@ -86,7 +104,7 @@ class BudgetController extends Controller
         int $id
     ): JsonResponse {
         return response()->json(
-            $this->owned($request, $id)->appendSpending()
+            $this->present($this->owned($request, $id))
         );
     }
 
@@ -96,16 +114,22 @@ class BudgetController extends Controller
         BudgetExpenseService $flow
     ): JsonResponse {
         $budget = $this->owned($request, $id);
+        if ($conflict = OfflineConflictGuard::check($request, $budget)) return $conflict;
+
+        // Validate first: a rejected edit must not undo the payment.
+        $data = $this->validated($request);
+        $goal = $this->goalColumns($request, $budget);
+        $goalSnapshot = null;
 
         if ($budget->is_expensed) {
+            $goalSnapshot = $flow->goalSnapshot($budget);
             $flow->apply($budget, false);
             $budget->refresh();
         }
 
-        $data = $this->validated($request);
-
         $budget->update([
             ...$this->payload($data),
+            ...$goal,
             'is_expensed' => false,
             'expensed_at' => null,
             'applied_amount' => 0,
@@ -114,13 +138,14 @@ class BudgetController extends Controller
         if ($data['is_expensed']) {
             $budget = $flow->apply(
                 $budget->fresh(),
-                true
+                true,
+                goalSnapshot: $goalSnapshot
             );
         }
 
         $this->invalidate($request);
 
-        return response()->json($budget->appendSpending());
+        return response()->json($this->present($budget));
     }
 
     public function destroy(
@@ -167,7 +192,7 @@ class BudgetController extends Controller
                         ? 'Debt reduced and Income balance updated.'
                         : 'Added to Expenses and Income balance updated.'
                 ),
-            'data' => $budget->appendSpending(),
+            'data' => $this->present($budget),
         ]);
     }
 
@@ -230,6 +255,7 @@ class BudgetController extends Controller
                 'notes' => $item->notes,
                 'application_type' => $item->application_type ?: 'expense',
                 'debt_id' => $item->debt_id,
+                ...app(GoalFundingService::class)->copiedGoal($item),
                 'is_expensed' => false,
                 'expensed_at' => null,
                 'applied_amount' => 0,
@@ -373,6 +399,13 @@ class BudgetController extends Controller
         }
 
         return $data;
+    }
+
+    private function goalColumns(Request $request, ?Budget $budget = null): array
+    {
+        $goals = app(GoalFundingService::class);
+
+        return $goals->ready() ? ['personal_goal_id' => $goals->budgetGoalId($request, $budget)] : [];
     }
 
     private function payload(array $data): array

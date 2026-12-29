@@ -16,6 +16,7 @@ class Budget extends Model
     protected $fillable = [
         'user_id',
         'source_budget_id',
+        'personal_goal_id',
         'category',
         'amount',
         'period',
@@ -47,6 +48,11 @@ class Budget extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function personalGoal(): BelongsTo
+    {
+        return $this->belongsTo(PersonalGoal::class);
     }
 
     public function debt(): BelongsTo

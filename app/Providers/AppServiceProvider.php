@@ -280,8 +280,18 @@ class AppServiceProvider extends ServiceProvider
             $goalLinkedModel::deleted($syncGoalProgress);
         }
 
+        // Expenses feed the goals that track spending. Not caught: the saving
+        // request rolls back rather than leave a goal out of step.
+        $syncGoalSpending = function (\App\Models\Expense $expense): void {
+            app(\App\Services\GoalFundingService::class)
+                ->sync([$expense->personal_goal_id, $expense->getOriginal('personal_goal_id')]);
+        };
+        \App\Models\Expense::saved($syncGoalSpending);
+        \App\Models\Expense::deleted($syncGoalSpending);
+
         \App\Models\PersonalGoal::saved(function ($goal): void {
             try {
+                if ($goal->tracksSpending()) app(\App\Services\GoalFundingService::class)->sync([$goal->id]);
                 if (Schema::hasTable('personal_goals')) {
                     // Not set yet on a new goal, so any progress counts as growth.
                     $previous = $goal->getRawOriginal('progress_percent');

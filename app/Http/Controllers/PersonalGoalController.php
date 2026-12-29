@@ -2,6 +2,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\PersonalGoal;
+use App\Services\GoalFundingService;
 use App\Services\PersonalHealthGoalProgressService;
 use Illuminate\Http\Request;
 
@@ -22,6 +23,7 @@ class PersonalGoalController extends CrudController
         ['tab'=>'Goal','name'=>'description','label'=>'Why this matters','type'=>'textarea'],
         ['tab'=>'Progress','name'=>'start_date','label'=>'Start Date','type'=>'date'],
         ['tab'=>'Progress','name'=>'target_date','label'=>'Target Date','type'=>'date'],
+        ['tab'=>'Progress','table'=>'hidden','name'=>'tracking_metric','label'=>'How progress is tracked','type'=>'select','placeholder'=>'I update it myself','options'=>['spending'=>'Money spent on linked expenses']],
         ['tab'=>'Progress','name'=>'target_value','label'=>'Target Value (optional)','type'=>'number'],
         ['tab'=>'Progress','name'=>'current_value','label'=>'Current Value (optional)','type'=>'number', 'placeholder'=>'Auto-filled for health goals'],
         ['tab'=>'Progress','table'=>'meta','name'=>'progress_percent','label'=>'Progress %','type'=>'number', 'placeholder'=>'Auto from target & current value'],
@@ -34,14 +36,14 @@ class PersonalGoalController extends CrudController
     protected array $rules = [
         'module'=>'required|in:finance,savings,education,spiritual,health,exercise,diet,productivity,projects,personal',
         'title'=>'required|string|max:255','description'=>'nullable|string','start_date'=>'nullable|date','target_date'=>'nullable|date|after_or_equal:start_date',
-        'target_value'=>'nullable|numeric|min:0','current_value'=>'nullable|numeric|min:0','progress_percent'=>'nullable|integer|min:0|max:100',
+        'target_value'=>'nullable|numeric|min:0','current_value'=>'nullable|numeric|min:0','tracking_metric'=>'nullable|in:manual,spending','progress_percent'=>'nullable|integer|min:0|max:100',
         'status'=>'required|in:not_started,in_progress,completed,paused','priority'=>'required|in:low,medium,high','reminder_at'=>'nullable|date','notes'=>'nullable|string'
     ];
 
     public function store(Request $request)
     {
         if ($request->input('module')==='health') {
-            $request->merge(['current_value'=>0,'progress_percent'=>0]);
+            $request->merge(['current_value'=>0,'progress_percent'=>0,'tracking_metric'=>null]);
         }
 
         $response=parent::store($request);
@@ -61,6 +63,7 @@ class PersonalGoalController extends CrudController
             $request->merge([
                 'current_value'=>$existing->current_value??0,
                 'progress_percent'=>$existing->progress_percent??0,
+                'tracking_metric'=>null,
             ]);
         }
 
@@ -85,12 +88,25 @@ class PersonalGoalController extends CrudController
 
     public function destroy(Request $request, int $id)
     {
+        $goal=PersonalGoal::where('user_id',$request->user()->id)->findOrFail($id);
+        if ($reason=app(GoalFundingService::class)->deletionBlockedReason($request->user(),[$goal->id])) {
+            return back()->with('error',$reason);
+        }
+
         $response=parent::destroy($request,$id);
 
         // The goal's own page is gone, so "back" would be a 404.
         return $request->boolean('from_goal_page')
             ? redirect()->route('personal-goals.index')->with('success','Goal deleted.')
             : $response;
+    }
+
+    public function bulkDestroy(Request $request)
+    {
+        $ids=array_filter((array)$request->input('ids'),'is_numeric');
+        $reason=app(GoalFundingService::class)->deletionBlockedReason($request->user(),$ids);
+
+        return $reason ? back()->with('error',$reason) : parent::bulkDestroy($request);
     }
 
     public function index(Request $request)
