@@ -137,6 +137,7 @@ class SendReminders extends Command
                         'link' => ReminderCopyService::linkFor($reminder),
                     ];
 
+                    if ($reminder->module === Reminder::SEVERAL_TIMES_MODULE) $data['rings_on_phone'] = '1';
                     if ($reminder->source_type) $data['source_type'] = (string) $reminder->source_type;
                     if ($reminder->source_id) $data['source_id'] = (string) $reminder->source_id;
 
@@ -251,7 +252,8 @@ class SendReminders extends Command
             default => $this->findLinkedModel($reminder),
         };
 
-        if (! $source) return false;
+        // A budget can be deleted in bulk, which leaves its reminder behind.
+        if (! $source) return $reminder->source_type === \App\Models\Budget::class;
 
         if ($source instanceof \App\Models\DailyPlanItem) return (bool) $source->is_completed;
 

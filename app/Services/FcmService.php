@@ -39,6 +39,10 @@ class FcmService
      * token FCM reports as invalid/unregistered along the way, so a
      * uninstalled app or a stale token doesn't keep getting (harmlessly
      * failing) push attempts forever.
+     *
+     * With $data['rings_on_phone'] the Android app has its own alarm for this moment.
+     * It then gets the text as data only, and shows it just when that alarm
+     * is not set, so the phone does not alert twice.
      */
     public function sendToUser(User $user, string $title, string $body, array $data = []): void
     {
@@ -57,41 +61,51 @@ class FcmService
         $data['unread_count'] = $unread;
 
         foreach ($user->deviceTokens as $device) {
-            $response = Http::withToken($accessToken)
-                ->post("https://fcm.googleapis.com/v1/projects/{$projectId}/messages:send", [
-                    'message' => [
-                        'token' => $device->fcm_token,
+            if (! empty($data['rings_on_phone']) && $device->platform === 'android') {
+                $message = [
+                    'token' => $device->fcm_token,
+                    'data' => array_map('strval', $data + ['title' => $title, 'body' => $body]),
+                    'android' => ['priority' => 'high'],
+                ];
+            } else {
+                $message = [
+                    'token' => $device->fcm_token,
+                    'notification' => [
+                        'title' => $title,
+                        'body' => $body,
+                    ],
+                    'data' => array_map('strval', $data), // FCM data payloads must be string => string
+                    // Browser / installed web app tokens (platform 'web').
+                    // Ignored by FCM for Android/iOS tokens and vice versa.
+                    'webpush' => $webpush,
+                    'android' => [
+                        'priority' => 'high',
                         'notification' => [
-                            'title' => $title,
-                            'body' => $body,
-                        ],
-                        'data' => array_map('strval', $data), // FCM data payloads must be string => string
-                        // Browser / installed web app tokens (platform 'web').
-                        // Ignored by FCM for Android/iOS tokens and vice versa.
-                        'webpush' => $webpush,
-                        'android' => [
-                            'priority' => 'high',
-                            'notification' => [
-                                // Must match Flutter's channel. Using a new
-                                // channel id also avoids Android retaining an
-                                // older low-importance channel configuration.
-                                'channel_id' => 'reminders_v2',
+                            // Must match Flutter's channel. Using a new
+                            // channel id also avoids Android retaining an
+                            // older low-importance channel configuration.
+                            'channel_id' => 'reminders_v2',
+                            'sound' => 'default',
+                            'default_vibrate_timings' => true,
+                            'notification_priority' => 'PRIORITY_MAX',
+                        ] + ($unread > 0 ? ['notification_count' => $unread] : []),
+                    ],
+                    'apns' => [
+                        'headers' => ['apns-priority' => '10'],
+                        'payload' => [
+                            'aps' => [
                                 'sound' => 'default',
-                                'default_vibrate_timings' => true,
-                                'notification_priority' => 'PRIORITY_MAX',
-                            ] + ($unread > 0 ? ['notification_count' => $unread] : []),
-                        ],
-                        'apns' => [
-                            'headers' => ['apns-priority' => '10'],
-                            'payload' => [
-                                'aps' => [
-                                    'sound' => 'default',
-                                    'content-available' => 1,
-                                    'badge' => $unread,
-                                ],
+                                'content-available' => 1,
+                                'badge' => $unread,
                             ],
                         ],
                     ],
+                ];
+            }
+
+            $response = Http::withToken($accessToken)
+                ->post("https://fcm.googleapis.com/v1/projects/{$projectId}/messages:send", [
+                    'message' => $message,
                 ]);
 
             if ($this->isDeadToken($response)) {

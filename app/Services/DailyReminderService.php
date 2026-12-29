@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\Debt;
 use App\Models\EducationPlan;
-use App\Models\Budget;
 use App\Models\DailyStep;
 use App\Models\DietLog;
 use App\Models\ExerciseLog;
@@ -331,14 +330,6 @@ class DailyReminderService
             ->whereDate('next_planned_date', $date)
             ->get(['practice_type', 'title'])
             ->each(fn ($s) => $items->push(['label' => 'Spiritual practice: '.($s->title ?: $s->practice_type)]));
-
-        // Budgets whose maturity date is today but not yet expensed.
-        Budget::where('user_id', $userId)
-            ->where('is_archived', false)
-            ->where('is_expensed', false)
-            ->whereDate('expensed_at', $date)
-            ->get(['category'])
-            ->each(fn ($b) => $items->push(['label' => 'Budget due: '.($b->category ?: 'budget')]));
 
         $this->pushDailyRoutine($items, $userId, $date);
 

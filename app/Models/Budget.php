@@ -2,16 +2,31 @@
 
 namespace App\Models;
 
+use App\Services\BudgetReminderService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\Schema;
 
 class Budget extends Model
 {
     use HasFactory;
+
+    /** Tells the "Remind me" reminder from others linked to a budget. */
+    public const REMINDER_SIGNATURE = 'budget:remind-me';
+
+    protected static function booted(): void
+    {
+        static::updated(function (Budget $budget): void {
+            if ($budget->wasChanged(['category', 'amount', 'is_expensed', 'is_archived'])) {
+                app(BudgetReminderService::class)->refresh($budget);
+            }
+        });
+        static::deleted(fn (Budget $budget) => app(BudgetReminderService::class)->delete($budget));
+    }
 
     protected $fillable = [
         'user_id',
@@ -53,6 +68,14 @@ class Budget extends Model
     public function personalGoal(): BelongsTo
     {
         return $this->belongsTo(PersonalGoal::class);
+    }
+
+    /** The optional "Remind me", see BudgetReminderService. */
+    public function reminder(): HasOne
+    {
+        return $this->hasOne(Reminder::class, 'source_id')
+            ->where('source_type', self::class)
+            ->where('source_signature', self::REMINDER_SIGNATURE);
     }
 
     public function debt(): BelongsTo

@@ -20,7 +20,7 @@ class ReminderController extends CrudController
         ['name' => 'module', 'label' => 'Related Module', 'type' => 'select', 'options' => [
             'daily_planner' => 'Daily Planner', 'income' => 'Income', 'budget' => 'Budget', 'expense' => 'Expense',
             'diet' => 'Diet', 'sleep' => 'Sleep', 'health' => 'Health Checkup', 'project' => 'Project',
-            'meeting' => 'Meeting', 'custom' => 'Custom',
+            'meeting' => 'Meeting', Reminder::SEVERAL_TIMES_MODULE => 'Several Times a Day', 'custom' => 'Custom',
         ]],
         ['name' => 'frequency', 'label' => 'Repeats', 'type' => 'select', 'required' => true, 'options' => [
             'once' => 'Once',

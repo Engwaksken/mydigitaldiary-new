@@ -9,6 +9,12 @@ class Reminder extends Model
 {
     use HasFactory;
 
+    /**
+     * `module` of a reminder that is one of several times a day, such as
+     * medicine. The phone rings for these itself, exactly on time.
+     */
+    public const SEVERAL_TIMES_MODULE = 'daily_times';
+
     protected $fillable = [
         'user_id', 'title', 'module', 'message', 'frequency', 'interval_minutes',
         'next_run_at', 'channel', 'is_active', 'alarm_enabled',

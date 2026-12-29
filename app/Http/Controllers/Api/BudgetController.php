@@ -7,6 +7,7 @@ use App\Models\Budget;
 use App\Models\Debt;
 use App\Services\BudgetExpenseService;
 use App\Services\BudgetImportService;
+use App\Services\BudgetReminderService;
 use App\Services\DailyInsightService;
 use App\Services\GoalFundingService;
 use App\Services\OfflineConflictGuard;
@@ -28,7 +29,7 @@ class BudgetController extends Controller
 
         $items = Budget::query()
             ->withSpending()
-            ->with($this->goalRelation())
+            ->with($this->relations())
             ->where('user_id', $request->user()->id)
             ->where('is_archived', false)
             ->when($goalId, fn ($query) => $query->where('personal_goal_id', $goalId))
@@ -47,14 +48,17 @@ class BudgetController extends Controller
     }
 
     /** @return list<string> */
-    private function goalRelation(): array
+    private function relations(): array
     {
-        return app(GoalFundingService::class)->ready() ? ['personalGoal:id,title,module,is_archived'] : [];
+        return [
+            'reminder:id,source_id,frequency,next_run_at,is_active',
+            ...(app(GoalFundingService::class)->ready() ? ['personalGoal:id,title,module,is_archived'] : []),
+        ];
     }
 
     private function present(Budget $budget): Budget
     {
-        return $budget->appendSpending()->load($this->goalRelation());
+        return $budget->appendSpending()->load($this->relations());
     }
 
     public function debts(Request $request): JsonResponse
@@ -93,6 +97,7 @@ class BudgetController extends Controller
         if ($data['is_expensed']) {
             $budget = $flow->apply($budget, true);
         }
+        app(BudgetReminderService::class)->saveFrom($request, $budget);
 
         $this->invalidate($request);
 
@@ -142,6 +147,7 @@ class BudgetController extends Controller
                 goalSnapshot: $goalSnapshot
             );
         }
+        app(BudgetReminderService::class)->saveFrom($request, $budget);
 
         $this->invalidate($request);
 
@@ -245,7 +251,7 @@ class BudgetController extends Controller
         $created = [];
 
         foreach ($source as $item) {
-            $created[] = Budget::create([
+            $created[] = $copy = Budget::create([
                 'user_id' => $request->user()->id,
                 'source_budget_id' => $item->id,
                 'category' => $item->category,
@@ -261,6 +267,7 @@ class BudgetController extends Controller
                 'applied_amount' => 0,
                 'is_archived' => false,
             ]);
+            app(BudgetReminderService::class)->copy($item, $copy);
         }
 
         return response()->json([
@@ -381,6 +388,7 @@ class BudgetController extends Controller
                 ),
             ],
             'is_expensed' => ['nullable', 'boolean'],
+            ...BudgetReminderService::rules(),
         ]);
 
         $data['application_type'] = $data['application_type'] ?? 'expense';
