@@ -23,6 +23,7 @@
             <optgroup label="{{ $groupLabel }}">
                 @foreach ($entries as $entry)
                     <option value="{{ $entry['id'] }}"
+                            data-goal="{{ $entry['goal_id'] ?? '' }}"
                             data-category="{{ $entry['category'] }}"
                             data-amount="{{ $entry['remaining'] > 0 ? $entry['remaining'] : $entry['planned'] }}"
                             @selected($pmBudgetChoice === (string) $entry['id'])>{{ $entry['label'] }}</option>
@@ -31,6 +32,9 @@
         @endforeach
         <option value="new" @selected($pmBudgetChoice === 'new')>+ Add new item</option>
     </select>
+
+    <input type="hidden" name="goal_link_source" value="{{ old('goal_link_source') }}" data-pm-goal-source>
+    <p class="hidden text-xs text-slate-500" role="status" data-pm-goal-hint></p>
 
     <label class="items-center gap-2 text-sm text-slate-700 {{ $pmBudgetChoice === 'new' ? 'flex' : 'hidden' }}" data-pm-budget-add-wrap>
         <input type="checkbox" name="add_to_budget" value="1" @checked(old('add_to_budget'))
@@ -99,6 +103,40 @@
             syncMonthLabel(root);
         }
 
+        // The budget's goal follows the budget unless the user chose another
+        // goal; then both are offered and the user's choice stays.
+        function syncGoal(root, budgetChanged) {
+            var parts = pickerParts(root);
+            var goal = parts.form ? parts.form.querySelector('[name="personal_goal_id"]') : null;
+            var source = root.querySelector('[data-pm-goal-source]');
+            var hint = root.querySelector('[data-pm-goal-hint]');
+            if (!goal || !source || !hint || !parts.select) { return; }
+
+            var option = parts.select.options[parts.select.selectedIndex];
+            var budgetGoal = (option && option.dataset.goal) || '';
+            if (budgetChanged && (goal.value === '' || source.value === 'inherited')) {
+                goal.value = budgetGoal;
+            }
+            source.value = goal.value === '' ? 'none' : (goal.value === budgetGoal ? 'inherited' : 'manual');
+
+            hint.textContent = '';
+            hint.classList.toggle('hidden', !budgetGoal);
+            if (!budgetGoal) { return; }
+            if (goal.value === budgetGoal) {
+                hint.textContent = 'Linked through ' + (option.dataset.category || 'this budget') + '.';
+                return;
+            }
+            hint.append(goal.value === ''
+                ? 'This expense counts towards the budget but not its goal. '
+                : 'This expense counts towards the budget, and towards the goal you chose instead of the budget\'s goal. ');
+            var use = document.createElement('button');
+            use.type = 'button';
+            use.className = 'font-semibold underline';
+            use.textContent = 'Use the budget\'s goal';
+            use.addEventListener('click', function () { goal.value = budgetGoal; syncGoal(root, false); });
+            hint.append(use);
+        }
+
         function filterOptions(root) {
             var parts = pickerParts(root);
             if (!parts.search || !parts.select) { return; }
@@ -132,16 +170,19 @@
             var parts = pickerParts(root);
             if (!parts.select) { return; }
 
-            parts.select.addEventListener('change', function () { applyChoice(root); });
+            parts.select.addEventListener('change', function () { applyChoice(root); syncGoal(root, true); });
             if (parts.search) {
                 parts.search.addEventListener('input', function () { filterOptions(root); });
             }
             if (parts.form) {
+                var goal = parts.form.querySelector('[name="personal_goal_id"]');
+                if (goal) { goal.addEventListener('change', function () { syncGoal(root, false); }); }
                 parts.form.addEventListener('reset', function () {
                     window.setTimeout(function () {
                         parts.select.querySelectorAll('[data-pm-temporary]').forEach(function (o) { o.remove(); });
                         if (parts.search) { parts.search.value = ''; filterOptions(root); }
                         syncAddToBudget(root);
+                        syncGoal(root, false);
                     }, 0);
                 });
                 var date = parts.form.querySelector('[name="spent_at"]');
@@ -149,6 +190,7 @@
             }
             syncAddToBudget(root);
             syncMonthLabel(root);
+            syncGoal(root, false);
         }
 
         function initAll() {
@@ -163,6 +205,7 @@
                         if (select && values && values.budget_id) { ensureOption(select, values.budget_id); }
                         syncAddToBudget(root);
                         syncMonthLabel(root);
+                        syncGoal(root, false);
                     });
                 };
                 wrapped.pmBudgetWrapped = true;

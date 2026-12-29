@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\Expense;
 use App\Services\ExpenseBudgetLinkService;
+use App\Services\GoalFundingService;
 use App\Services\ReceiptExtractionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use App\Services\OfflineConflictGuard;
@@ -42,9 +44,11 @@ class ExpenseController extends ApiCrudController
     public function index(Request $request): JsonResponse
     {
         $items = $this->filteredIndexQuery($request)
-            ->with(Schema::hasColumn('expenses', 'budget_id')
-                ? ['items', 'budget:id,category,month_year,period']
-                : ['items'])
+            ->with([
+                'items',
+                ...(Schema::hasColumn('expenses', 'budget_id') ? ['budget:id,category,month_year,period'] : []),
+                ...(app(GoalFundingService::class)->ready() ? ['personalGoal:id,title,is_archived'] : []),
+            ])
             ->orderByDesc('id')
             ->paginate(20)
             ->withQueryString();
@@ -70,17 +74,24 @@ class ExpenseController extends ApiCrudController
             return response()->json(['message' => 'Enter an amount, or add at least one line item.'], 422);
         }
 
-        $expense = Expense::create($data);
+        $data = [...$data, ...app(GoalFundingService::class)->expenseGoal($request, $data['budget_id'] ?? null)];
 
-        if (! empty($items)) {
-            $this->syncItems($expense, $items);
-        }
+        // The expense, its budget and its goal change together or not at all.
+        $expense = DB::transaction(function () use ($data, $items, $addNewToBudget) {
+            $expense = Expense::create($data);
 
-        if ($addNewToBudget && empty($expense->budget_id)) {
-            $this->links()->addToMonthBudget($expense);
-        }
+            if (! empty($items)) {
+                $this->syncItems($expense, $items);
+            }
 
-        $this->links()->refreshBudgets($expense, [$expense->budget_id]);
+            if ($addNewToBudget && empty($expense->budget_id)) {
+                $this->links()->addToMonthBudget($expense);
+            }
+
+            $this->links()->refreshBudgets($expense, [$expense->budget_id]);
+
+            return $expense;
+        });
 
         return response()->json($expense->fresh()->load('items'), 201);
     }
@@ -102,21 +113,26 @@ class ExpenseController extends ApiCrudController
             return response()->json(['message' => 'Enter an amount, or add at least one line item.'], 422);
         }
 
-        $expense->update($data);
+        $budgetId = array_key_exists('budget_id', $data) ? $data['budget_id'] : $expense->budget_id;
+        $data = [...$data, ...app(GoalFundingService::class)->expenseGoal($request, $budgetId, $expense)];
 
-        // Same rule as web: only touches items if the request actually
-        // submitted an `items` key at all - a plain edit that doesn't
-        // include one (e.g. just changing notes) must NOT be treated as
-        // "clear every existing item."
-        if ($request->has('items')) {
-            $this->syncItems($expense, $items);
-        }
+        DB::transaction(function () use ($request, $expense, $data, $items, $addNewToBudget, $previousBudgetId) {
+            $expense->update($data);
 
-        if ($addNewToBudget && empty($expense->budget_id)) {
-            $this->links()->addToMonthBudget($expense);
-        }
+            // Same rule as web: only touches items if the request actually
+            // submitted an `items` key at all - a plain edit that doesn't
+            // include one (e.g. just changing notes) must NOT be treated as
+            // "clear every existing item."
+            if ($request->has('items')) {
+                $this->syncItems($expense, $items);
+            }
 
-        $this->links()->refreshBudgets($expense, [$previousBudgetId, $expense->budget_id]);
+            if ($addNewToBudget && empty($expense->budget_id)) {
+                $this->links()->addToMonthBudget($expense);
+            }
+
+            $this->links()->refreshBudgets($expense, [$previousBudgetId, $expense->budget_id]);
+        });
 
         return response()->json($expense->fresh()->load('items'));
     }
@@ -198,6 +214,24 @@ class ExpenseController extends ApiCrudController
                 'nudge' => $this->links()->nudge($user),
             ],
         ]);
+    }
+
+    public function bulkDestroy(Request $request): JsonResponse
+    {
+        // A bulk delete raises no model events, so refresh the goals here.
+        $goals = app(GoalFundingService::class);
+        $goalIds = $goals->ready()
+            ? Expense::where('user_id', $request->user()->id)
+                ->whereIn('id', array_filter((array) $request->input('ids'), 'is_numeric'))
+                ->pluck('personal_goal_id')
+            : [];
+
+        return DB::transaction(function () use ($request, $goals, $goalIds) {
+            $response = parent::bulkDestroy($request);
+            $goals->sync($goalIds);
+
+            return $response;
+        });
     }
 
     private function links(): ExpenseBudgetLinkService

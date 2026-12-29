@@ -6,10 +6,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Expense;
 use App\Services\ExpenseBudgetLinkService;
+use App\Services\GoalFundingService;
 use App\Services\ReceiptExtractionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
@@ -29,6 +31,7 @@ class ExpenseController extends CrudController
         // Rendered by crud/_budget-picker.blade.php; its grouped options are
         // filled in per request by withBudgetOptions().
         ['tab' => 'Expense', 'name' => 'budget_id', 'label' => 'Budget item', 'type' => 'budget-picker', 'table' => 'hidden', 'placeholder' => 'Choose from budget or add new'],
+        ['tab' => 'Expense', 'name' => 'personal_goal_id', 'label' => 'Linked goal', 'type' => 'select', 'table' => 'hidden', 'placeholder' => 'No linked goal', 'options' => []],
         ['tab' => 'Expense', 'name' => 'category', 'label' => 'Category', 'type' => 'text', 'required' => true, 'placeholder' => 'e.g. Groceries, Rent, Transport'],
         ['tab' => 'Expense', 'name' => 'amount', 'label' => 'Amount', 'type' => 'number', 'required' => false, 'money' => true, 'placeholder' => '0.00, or add line items'],
         ['tab' => 'Expense', 'name' => 'spent_at', 'label' => 'Date', 'type' => 'date', 'required' => true],
@@ -52,7 +55,11 @@ class ExpenseController extends CrudController
     {
         $query = Expense::query()
             ->where('user_id', $request->user()->id)
-            ->with(['items', 'budget:id,category,month_year']);
+            ->with([
+                'items',
+                'budget:id,category,month_year',
+                ...(app(GoalFundingService::class)->ready() ? ['personalGoal:id,title'] : []),
+            ]);
 
         $view = $this->renderIndex($request, $query);
 
@@ -65,7 +72,9 @@ class ExpenseController extends CrudController
             ->values()
             ->all();
 
-        return $view->with('fields', $this->withBudgetOptions($request, $pageBudgetIds));
+        $pageGoalIds = collect($view->getData()['items']->items())->pluck('personal_goal_id')->filter()->unique()->values()->all();
+
+        return $view->with('fields', $this->withBudgetOptions($request, $pageBudgetIds, $pageGoalIds));
     }
 
     public function store(Request $request)
@@ -91,17 +100,24 @@ class ExpenseController extends CrudController
                 ->withInput();
         }
 
-        $expense = Expense::create($data);
+        $data = [...$data, ...app(GoalFundingService::class)->expenseGoal($request, $data['budget_id'] ?? null)];
 
-        if (! empty($items)) {
-            $this->syncItems($expense, $items);
-        }
+        // The expense, its budget and its goal change together or not at all.
+        $expense = DB::transaction(function () use ($data, $items, $addNewToBudget) {
+            $expense = Expense::create($data);
 
-        if ($addNewToBudget && empty($expense->budget_id)) {
-            $this->addToMonthBudget($expense);
-        }
+            if (! empty($items)) {
+                $this->syncItems($expense, $items);
+            }
 
-        $this->refreshBudgets($expense, [$expense->budget_id]);
+            if ($addNewToBudget && empty($expense->budget_id)) {
+                $this->addToMonthBudget($expense);
+            }
+
+            $this->refreshBudgets($expense, [$expense->budget_id]);
+
+            return $expense;
+        });
 
         return redirect()
             ->route('expenses.index')
@@ -131,17 +147,22 @@ class ExpenseController extends CrudController
                 ->withInput();
         }
 
-        $expense->update($data);
+        $budgetId = array_key_exists('budget_id', $data) ? $data['budget_id'] : $expense->budget_id;
+        $data = [...$data, ...app(GoalFundingService::class)->expenseGoal($request, $budgetId, $expense)];
 
-        if ($request->has('items')) {
-            $this->syncItems($expense, $items);
-        }
+        DB::transaction(function () use ($request, $expense, $data, $items, $addNewToBudget, $previousBudgetId) {
+            $expense->update($data);
 
-        if ($addNewToBudget && empty($expense->budget_id)) {
-            $this->addToMonthBudget($expense);
-        }
+            if ($request->has('items')) {
+                $this->syncItems($expense, $items);
+            }
 
-        $this->refreshBudgets($expense, [$previousBudgetId, $expense->budget_id]);
+            if ($addNewToBudget && empty($expense->budget_id)) {
+                $this->addToMonthBudget($expense);
+            }
+
+            $this->refreshBudgets($expense, [$previousBudgetId, $expense->budget_id]);
+        });
 
         return redirect()
             ->route('expenses.index')
@@ -195,6 +216,24 @@ class ExpenseController extends CrudController
         return $rules;
     }
 
+    public function bulkDestroy(Request $request)
+    {
+        // A bulk delete raises no model events, so refresh the goals here.
+        $goals = app(GoalFundingService::class);
+        $goalIds = $goals->ready()
+            ? Expense::where('user_id', $request->user()->id)
+                ->whereIn('id', array_filter((array) $request->input('ids'), 'is_numeric'))
+                ->pluck('personal_goal_id')
+            : [];
+
+        return DB::transaction(function () use ($request, $goals, $goalIds) {
+            $response = parent::bulkDestroy($request);
+            $goals->sync($goalIds);
+
+            return $response;
+        });
+    }
+
     private function links(): ExpenseBudgetLinkService
     {
         return app(ExpenseBudgetLinkService::class);
@@ -218,7 +257,7 @@ class ExpenseController extends CrudController
      * month (plus weekly/annual items and any ids in $alsoInclude), grouped
      * by budget, each with its planned and remaining amount. One query.
      */
-    private function withBudgetOptions(Request $request, array $alsoInclude = []): array
+    private function withBudgetOptions(Request $request, array $alsoInclude = [], array $goalIds = []): array
     {
         $groups = $this->links()->groupedOptions($request->user(), $alsoInclude);
 
@@ -231,15 +270,25 @@ class ExpenseController extends CrudController
 
         $currentMonthLabel = Carbon::now()->format('F Y');
 
-        return $this->viewFields(array_map(function (array $field) use ($groups, $options, $currentMonthLabel) {
+        // Goals the listed budgets bring along must be selectable too.
+        $goals = app(GoalFundingService::class);
+        $goalIds = array_merge($goalIds, collect($groups)->flatten(1)->pluck('goal_id')->filter()->all());
+        $goalOptions = $goals->ready()
+            ? $goals->options($request->user(), $goalIds)->pluck('title', 'id')->all()
+            : null;
+        $fields = array_filter($this->fields, fn (array $field) => $goalOptions !== null || $field['name'] !== 'personal_goal_id');
+
+        return $this->viewFields(array_map(function (array $field) use ($groups, $options, $currentMonthLabel, $goalOptions) {
             if ($field['name'] === 'budget_id') {
                 $field['groups'] = $groups;
                 $field['options'] = $options;
                 $field['current_month_label'] = $currentMonthLabel;
+            } elseif ($field['name'] === 'personal_goal_id') {
+                $field['options'] = $goalOptions;
             }
 
             return $field;
-        }, $this->fields));
+        }, array_values($fields)));
     }
 
     private function syncItems(Expense $expense, array $items): void

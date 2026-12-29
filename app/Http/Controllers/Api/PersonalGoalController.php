@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Requests\Api\ApiCrudIndexRequest;
 use App\Models\PersonalGoal;
+use App\Services\GoalFundingService;
 use App\Services\PersonalHealthGoalProgressService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -21,6 +22,8 @@ class PersonalGoalController extends ApiCrudController
         'target_date' => 'nullable|date|after_or_equal:start_date',
         'target_value' => 'nullable|numeric|min:0',
         'current_value' => 'nullable|numeric|min:0',
+        // Left out by older apps: the goal keeps the tracking it has.
+        'tracking_metric' => 'nullable|in:manual,spending',
         'progress_percent' => 'nullable|integer|min:0|max:100',
         'status' => 'required|in:not_started,in_progress,completed,paused',
         'priority' => 'required|in:low,medium,high',
@@ -65,6 +68,7 @@ class PersonalGoalController extends ApiCrudController
             $request->merge([
                 'current_value' => 0,
                 'progress_percent' => 0,
+                'tracking_metric' => null,
             ]);
         }
 
@@ -119,6 +123,8 @@ class PersonalGoalController extends ApiCrudController
                 'progress_percent' =>
                     $existing->progress_percent
                     ?? 0,
+
+                'tracking_metric' => null,
             ]);
         }
 
@@ -138,6 +144,44 @@ class PersonalGoalController extends ApiCrudController
         }
 
         return $response;
+    }
+
+    /** The goals a Budget or Expense can be linked to, for the pickers. */
+    public function options(Request $request, GoalFundingService $goals): JsonResponse
+    {
+        return response()->json(['data' => $goals->options(
+            $request->user(),
+            array_map('intval', array_filter((array) $request->input('include', []), 'is_numeric')),
+            trim((string) $request->query('q', '')),
+        )]);
+    }
+
+    public function funding(Request $request, int $id, GoalFundingService $goals): JsonResponse
+    {
+        $goal = PersonalGoal::where('user_id', $request->user()->id)->findOrFail($id);
+
+        return response()->json(['data' => $goals->summary($goal, $request->user())]);
+    }
+
+    public function destroy(Request $request, int $id): JsonResponse
+    {
+        $goal = PersonalGoal::where('user_id', $request->user()->id)->findOrFail($id);
+
+        return $this->deletionBlocked($request, [$goal->id]) ?? parent::destroy($request, $id);
+    }
+
+    public function bulkDestroy(Request $request): JsonResponse
+    {
+        $ids = array_filter((array) $request->input('ids'), 'is_numeric');
+
+        return $this->deletionBlocked($request, $ids) ?? parent::bulkDestroy($request);
+    }
+
+    private function deletionBlocked(Request $request, array $ids): ?JsonResponse
+    {
+        $reason = app(GoalFundingService::class)->deletionBlockedReason($request->user(), $ids);
+
+        return $reason ? response()->json(['message' => $reason], 422) : null;
     }
 
     /** The tick on a goal: done, or back to in progress. */

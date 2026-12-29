@@ -7,6 +7,7 @@ use App\Models\Debt;
 use App\Services\BudgetExpenseService;
 use App\Services\BudgetImportService;
 use App\Services\DailyInsightService;
+use App\Services\GoalFundingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -52,7 +53,9 @@ class BudgetController extends Controller
                 $monthQuery = clone $base;
                 if (in_array('month_year', $columns, true)) $monthQuery->where('month_year', $selectedMonth);
                 if (in_array('period', $columns, true)) $monthQuery->where('period', 'monthly');
-                $items = $monthQuery->withSpending()->orderBy('id')->get()
+                $items = $monthQuery->withSpending()
+                    ->when(in_array('personal_goal_id', $columns, true), fn ($query) => $query->with('personalGoal:id,title'))
+                    ->orderBy('id')->get()
                     ->each(fn (Budget $budget) => $budget->appendSpending());
 
                 if (in_array('amount', $columns, true)) {
@@ -99,7 +102,13 @@ class BudgetController extends Controller
             $pageLoadWarning = 'Budgets opened in safe mode because some data could not be loaded. Run the latest migrations and clear Laravel caches.';
         }
 
+        $goals = app(GoalFundingService::class);
+        $goalOptions = $goals->ready()
+            ? $goals->options($request->user(), [...$items->pluck('personal_goal_id')->filter()->all(), $request->integer('goal')])
+            : null;
+
         return view('budgets.index', compact(
+            'goalOptions',
             'tableExists','columns','items','debts','availableMonths','selectedMonth',
             'previousMonth','nextMonth','expenseLinkingReady','statistics','total',
             'expensedCount','pageLoadWarning'
@@ -117,6 +126,7 @@ class BudgetController extends Controller
 
         $budget = Budget::create([
             'user_id' => $request->user()->id,
+            ...$this->goalColumns($request),
             'category' => $data['category'],
             'amount' => $data['amount'],
             'period' => $data['period'],
@@ -154,14 +164,19 @@ class BudgetController extends Controller
         }
         $budget = $this->ownedBudgetOrFail($request, $id);
 
+        // Validate first: a rejected edit must not undo the payment.
+        $data = $this->validatedBudgetData($request);
+        $goal = $this->goalColumns($request, $budget);
+        $goalSnapshot = null;
+
         if ((bool) $budget->is_expensed) {
+            $goalSnapshot = $flow->goalSnapshot($budget);
             $flow->apply($budget, false);
             $budget->refresh();
         }
 
-        $data = $this->validatedBudgetData($request);
-
         $budget->update([
+            ...$goal,
             'category' => $data['category'],
             'amount' => $data['amount'],
             'period' => $data['period'],
@@ -177,7 +192,7 @@ class BudgetController extends Controller
         ]);
 
         if ($data['is_expensed']) {
-            $flow->apply($budget->fresh(), true);
+            $flow->apply($budget->fresh(), true, goalSnapshot: $goalSnapshot);
         }
 
         $this->invalidateInsight($request);
@@ -352,6 +367,7 @@ class BudgetController extends Controller
                 'notes' => $item->notes,
                 'application_type' => $item->application_type ?: 'expense',
                 'debt_id' => $item->debt_id,
+                ...app(GoalFundingService::class)->copiedGoal($item),
                 'is_expensed' => false,
                 'expensed_at' => null,
                 'applied_amount' => 0,
@@ -517,6 +533,13 @@ class BudgetController extends Controller
         }
 
         return $data;
+    }
+
+    private function goalColumns(Request $request, ?Budget $budget = null): array
+    {
+        $goals = app(GoalFundingService::class);
+
+        return $goals->ready() ? ['personal_goal_id' => $goals->budgetGoalId($request, $budget)] : [];
     }
 
     private function ownedBudgetOrFail(
