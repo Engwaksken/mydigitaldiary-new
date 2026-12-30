@@ -21,6 +21,7 @@ class BrandingController extends Controller
         return response()->json(['data' => [
             'site_name' => $settings->site_name,
             'logo_url' => $settings->logoUrl(),
+            'background_url' => $settings->backgroundUrl(),
             'currency_symbol' => $settings->default_currency_symbol,
             'currency_decimals' => $settings->default_currency_decimals,
         ]]);
