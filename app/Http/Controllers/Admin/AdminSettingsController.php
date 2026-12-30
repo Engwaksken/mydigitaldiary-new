@@ -301,6 +301,19 @@ class AdminSettingsController extends Controller
                 'max:512',
             ],
 
+            // No SVG: it can carry scripts.
+            'background' => [
+                'nullable',
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:4096',
+            ],
+
+            'remove_background' => [
+                'nullable',
+                'boolean',
+            ],
+
             /*
             |--------------------------------------------------------------------------
             | AI
@@ -750,7 +763,21 @@ class AdminSettingsController extends Controller
                     );
         }
 
+        $oldBackground = $settings->background_path;
+
+        if ($request->hasFile('background')) {
+            $settings->background_path =
+                $request->file('background')->store('branding', 'public') ?: $oldBackground;
+        } elseif ($request->boolean('remove_background')) {
+            $settings->background_path = null;
+        }
+
         $settings->save();
+
+        if ($oldBackground && $oldBackground !== $settings->background_path) {
+            Storage::disk('public')->delete($oldBackground);
+        }
+
         // SiteSetting::current() is database-backed, but reload this instance
         // so the encrypted shared key is immediately available in this request.
         $settings->refresh();

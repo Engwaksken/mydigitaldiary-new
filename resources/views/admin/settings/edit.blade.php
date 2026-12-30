@@ -210,7 +210,7 @@
                         Branding
                     </h2>
                     <p class="text-sm text-slate-500 mt-1">
-                        Configure the name, logo and browser icon used throughout My Digital Diary.
+                        Configure the name, logo, browser icon and page background used throughout My Digital Diary.
                     </p>
                 </div>
 
@@ -341,6 +341,42 @@
                                     {{ $message }}
                                 </p>
                             @enderror
+                        </div>
+
+                        <div class="rounded-xl border border-slate-200 p-4 lg:col-span-2">
+                            <label
+                                for="background"
+                                class="block text-sm font-medium text-slate-700 mb-3">
+                                Page background
+                            </label>
+
+                            @if ($settings->backgroundUrl())
+                                <img
+                                    src="{{ $settings->backgroundUrl() }}"
+                                    alt="Current page background"
+                                    class="h-28 w-48 object-cover border border-slate-200 rounded-lg mb-3">
+                            @endif
+
+                            <input
+                                type="file"
+                                id="background"
+                                name="background"
+                                accept="image/jpeg,image/png,image/webp"
+                                @error('background') aria-invalid="true" @enderror
+                                class="block w-full text-sm">
+
+                            @error('background')
+                                <p class="text-sm text-rose-600 mt-1">
+                                    {{ $message }}
+                                </p>
+                            @enderror
+
+                            @if ($settings->backgroundUrl())
+                                <label class="mt-3 inline-flex items-center gap-2 text-sm text-slate-700">
+                                    <input type="checkbox" name="remove_background" value="1" class="rounded border-slate-300">
+                                    Go back to the original drawing
+                                </label>
+                            @endif
                         </div>
                     </div>
                 </div>

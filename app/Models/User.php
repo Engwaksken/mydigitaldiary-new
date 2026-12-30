@@ -156,6 +156,12 @@ class User extends Authenticatable implements MustVerifyEmail
         static::deleting(function (User $user) {
             Meeting::preserveExternalClassificationForUser($user);
         });
+
+        static::deleted(function (User $user) {
+            if ($user->background_path) {
+                \Illuminate\Support\Facades\Storage::disk('local')->delete($user->background_path);
+            }
+        });
     }
 
     /**
@@ -570,6 +576,14 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->avatar_path
             ? \Illuminate\Support\Facades\Storage::disk('public')->url($this->avatar_path)
+            : null;
+    }
+
+    /** The user's own page background, served only to them (ProfileBackgroundController). */
+    public function backgroundUrl(): ?string
+    {
+        return $this->background_path
+            ? route('profile.background.show', ['v' => substr(md5($this->background_path), 0, 10)])
             : null;
     }
 

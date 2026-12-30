@@ -86,7 +86,7 @@ Route::get('/', function () {
 Route::get('/manifest.webmanifest', [PwaController::class, 'manifest'])->name('pwa.manifest');
 Route::get('/favicon.ico', [PwaController::class, 'favicon'])->name('pwa.favicon');
 Route::get('/branding/{asset}', [\App\Http\Controllers\BrandingAssetController::class, 'show'])
-    ->where('asset', 'logo|favicon')->name('branding.asset');
+    ->where('asset', 'logo|favicon|background')->name('branding.asset');
 Route::get('/pwa-icons/{version}/{variant}.png', [PwaController::class, 'icon'])
     ->where('version', '[a-f0-9]{16}')
     ->where('variant', 'icon-192|icon-512|maskable-512|apple-touch-icon')
@@ -291,6 +291,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
     Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar'])->name('profile.avatar');
     Route::delete('/profile/avatar', [ProfileController::class, 'removeAvatar'])->name('profile.avatar.remove');
+    Route::get('/profile/background', [\App\Http\Controllers\ProfileBackgroundController::class, 'show'])->name('profile.background.show');
+    Route::post('/profile/background', [\App\Http\Controllers\ProfileBackgroundController::class, 'update'])->name('profile.background');
+    Route::delete('/profile/background', [\App\Http\Controllers\ProfileBackgroundController::class, 'destroy'])->name('profile.background.remove');
     Route::put('/profile/theme', [ProfileController::class, 'updateTheme'])->name('profile.theme');
     Route::put('/profile/personalisation', [ProfileController::class, 'updatePersonalisation'])->name('profile.personalisation');
 

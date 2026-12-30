@@ -21,7 +21,7 @@
     <link rel="stylesheet" href="{{ asset('css/guest.css') }}">
     <link rel="stylesheet" href="{{ asset('css/professional-forms.css') }}">
 
-    <link rel="stylesheet" href="{{ asset('css/backdrop.css') }}?v={{ filemtime(public_path('css/backdrop.css')) }}">
+    @include('partials.backdrop')
 
     {{-- PWA install metadata. Needed here too: the manifest is fetched from the
          login page, so without this the app cannot be installed until after the
