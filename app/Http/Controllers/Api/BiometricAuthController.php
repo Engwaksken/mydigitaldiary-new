@@ -151,6 +151,7 @@ class BiometricAuthController extends Controller
             'email' => $user->email,
             'role' => $user->role,
             'avatar_url' => $user->avatarUrl(),
+            'background_revision' => $user->backgroundRevision(),
             'theme_color' => $user->themeColor(),
             'theme_color_secondary' => $user->themeColorLight(),
             'font_family' => $user->fontFamily(),

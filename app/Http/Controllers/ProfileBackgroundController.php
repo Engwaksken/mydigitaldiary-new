@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -10,7 +11,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * A user's own page background. It may be a personal photo, so it is kept on
- * the private disk and only ever served to its owner.
+ * the private disk and only ever served to its owner. Used by the web profile
+ * and, with JSON answers, by the mobile app (routes/api.php).
  */
 class ProfileBackgroundController extends Controller
 {
@@ -25,7 +27,7 @@ class ProfileBackgroundController extends Controller
         ]);
     }
 
-    public function update(Request $request): RedirectResponse
+    public function update(Request $request): RedirectResponse|JsonResponse
     {
         // No SVG: it can carry scripts.
         $request->validate([
@@ -49,10 +51,10 @@ class ProfileBackgroundController extends Controller
             Storage::disk('local')->delete($oldPath);
         }
 
-        return back()->with('profile_status', 'background-updated');
+        return $this->done($request, 'background-updated');
     }
 
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(Request $request): RedirectResponse|JsonResponse
     {
         $user = $request->user();
 
@@ -61,6 +63,13 @@ class ProfileBackgroundController extends Controller
             Storage::disk('local')->delete($oldPath);
         }
 
-        return back()->with('profile_status', 'background-removed');
+        return $this->done($request, 'background-removed');
+    }
+
+    private function done(Request $request, string $status): RedirectResponse|JsonResponse
+    {
+        return $request->is('api/*')
+            ? response()->json(['data' => ['background_revision' => $request->user()->backgroundRevision()]])
+            : back()->with('profile_status', $status);
     }
 }

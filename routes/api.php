@@ -116,6 +116,9 @@ Route::middleware(['auth:sanctum', 'verified.api', 'free-plan.api', 'mobile.idem
     Route::put('profile/password', [\App\Http\Controllers\Api\ProfileController::class, 'updatePassword']);
     Route::post('profile/avatar', [\App\Http\Controllers\Api\ProfileController::class, 'updateAvatar']);
     Route::get('profile/avatar/image', [\App\Http\Controllers\Api\ProfileController::class, 'avatarImage']);
+    Route::get('profile/background/image', [\App\Http\Controllers\ProfileBackgroundController::class, 'show']);
+    Route::post('profile/background', [\App\Http\Controllers\ProfileBackgroundController::class, 'update']);
+    Route::delete('profile/background', [\App\Http\Controllers\ProfileBackgroundController::class, 'destroy']);
 
     // Social Media Settings under the authenticated user's Profile.
     Route::get('profile/social-media', [SocialMediaAccountController::class, 'index'])

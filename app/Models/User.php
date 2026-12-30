@@ -583,8 +583,14 @@ class User extends Authenticatable implements MustVerifyEmail
     public function backgroundUrl(): ?string
     {
         return $this->background_path
-            ? route('profile.background.show', ['v' => substr(md5($this->background_path), 0, 10)])
+            ? route('profile.background.show', ['v' => $this->backgroundRevision()])
             : null;
+    }
+
+    /** Changes with every upload, so browsers and the mobile app know to fetch it again. */
+    public function backgroundRevision(): ?string
+    {
+        return $this->background_path ? substr(md5($this->background_path), 0, 10) : null;
     }
 
     public function signatures()
