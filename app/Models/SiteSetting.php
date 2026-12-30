@@ -16,7 +16,7 @@ class SiteSetting extends Model
     protected $table = 'site_settings';
 
     protected $fillable = [
-        'site_name', 'monthly_price', 'trial_days', 'logo_path', 'favicon_path',
+        'site_name', 'monthly_price', 'trial_days', 'logo_path', 'favicon_path', 'background_path',
         'default_currency_code', 'default_currency_symbol', 'default_currency_decimals',
         'default_ai_provider', 'default_ai_api_key', 'default_ai_free_limit_per_month',
         'privacy_policy_content', 'privacy_policy_version', 'terms_of_use_content', 'terms_of_use_version', 'supported_currencies',
@@ -68,6 +68,14 @@ class SiteSetting extends Model
     public function faviconUrl(): ?string
     {
         return $this->favicon_path ? Storage::disk('public')->url($this->favicon_path) : null;
+    }
+
+    /** The site-wide page background; "v" changes with each upload so browsers refetch it. */
+    public function backgroundUrl(): ?string
+    {
+        return $this->background_path
+            ? route('branding.asset', ['asset' => 'background', 'v' => substr(md5($this->background_path), 0, 10)])
+            : null;
     }
 
     public function hasDefaultAiKey(): bool

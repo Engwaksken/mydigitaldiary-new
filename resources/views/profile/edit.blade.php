@@ -37,6 +37,8 @@
             $activeTab = 'colors';
         } elseif ($errors->has('avatar')) {
             $activeTab = 'photo';
+        } elseif ($errors->has('background') || in_array(session('profile_status'), ['background-updated', 'background-removed'], true)) {
+            $activeTab = 'background';
         } elseif (session('profile_status') === 'profile-updated') {
             $activeTab = 'info';
         } elseif (session('profile_status') === 'password-updated') {
@@ -47,7 +49,7 @@
             $activeTab = 'personalisation';
         } elseif (session('profile_status') === 'daily-reminders-updated' || $errors->hasAny(['morning_time','evening_time','morning_enabled','evening_enabled'])) {
             $activeTab = 'reminders';
-        } elseif (in_array(request()->query('tab'), ['photo','info','password','colors','personalisation','reminders','data'], true)) {
+        } elseif (in_array(request()->query('tab'), ['photo','info','password','colors','background','personalisation','reminders','data'], true)) {
             $activeTab = request()->query('tab');
         }
 
@@ -56,6 +58,7 @@
             'info' => ['label' => 'Profile Information', 'icon' => 'fa-solid fa-id-card'],
             'password' => ['label' => 'Password', 'icon' => 'fa-solid fa-lock'],
             'colors' => ['label' => 'Colors', 'icon' => 'fa-solid fa-palette'],
+            'background' => ['label' => 'Background', 'icon' => 'fa-solid fa-panorama'],
             'personalisation' => ['label' => 'Personalisation & AI', 'icon' => 'fa-solid fa-sliders'],
             'reminders' => ['label' => 'Daily reminders', 'icon' => 'fa-solid fa-bell'],
             'data' => ['label' => 'Backup & Usage', 'icon' => 'fa-solid fa-database'],
@@ -104,6 +107,10 @@
             </div>
         @elseif (session('profile_status') === 'theme-updated')
             <div role="status" class="rounded-md bg-emerald-100 text-emerald-800 px-4 py-3 text-sm mb-4">Accent colour updated.</div>
+        @elseif (session('profile_status') === 'background-updated')
+            <div role="status" class="rounded-md bg-emerald-100 text-emerald-800 px-4 py-3 text-sm mb-4">Page background updated.</div>
+        @elseif (session('profile_status') === 'background-removed')
+            <div role="status" class="rounded-md bg-emerald-100 text-emerald-800 px-4 py-3 text-sm mb-4">Page background removed.</div>
         @elseif (session('profile_status') === 'personalisation-updated')
             <div role="status" class="rounded-md bg-emerald-100 text-emerald-800 px-4 py-3 text-sm mb-4">Your personalisation and AI privacy choices were saved.</div>
         @elseif (session('profile_status') === 'daily-reminders-updated')
@@ -376,6 +383,40 @@
                     @endif
                 </div>
             </form>
+        </div>
+
+        {{-- Page background --}}
+        <div role="tabpanel" id="panel-background" aria-labelledby="tab-background" tabindex="0"
+             class="pm-profile-panel pm-card-bg min-w-0 shadow-sm border border-slate-100 rounded-xl p-4 sm:p-6" @if ($activeTab !== 'background') hidden @endif>
+            @if ($user->backgroundUrl())
+                <img src="{{ $user->backgroundUrl() }}" alt="Your page background"
+                     class="h-32 w-56 max-w-full rounded-lg object-cover border border-slate-200 mb-4">
+            @endif
+
+            <form method="POST" action="{{ route('profile.background') }}" enctype="multipart/form-data" class="space-y-3">
+                @csrf
+                <div>
+                    <label for="background" class="block text-sm font-medium text-slate-700 mb-1">Picture behind your pages</label>
+                    <input type="file" id="background" name="background" accept="image/jpeg,image/png,image/webp"
+                           required aria-required="true"
+                           @error('background') aria-invalid="true" aria-describedby="background-error" @enderror
+                           class="block w-full text-sm">
+                    @error('background')
+                        <p id="background-error" role="alert" class="text-sm text-rose-600 mt-1">{{ $message }}</p>
+                    @enderror
+                </div>
+                <button type="submit" class="btn-primary text-white px-4 py-2.5 rounded-lg text-sm font-medium shadow-sm hover:shadow-md transition-all">
+                    Upload background
+                </button>
+            </form>
+
+            @if ($user->backgroundUrl())
+                <form method="POST" action="{{ route('profile.background.remove') }}" class="mt-3">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="text-sm text-slate-500 hover:underline">Remove background</button>
+                </form>
+            @endif
         </div>
 
         <section id="panel-personalisation" role="tabpanel" aria-labelledby="tab-personalisation" tabindex="0" data-panel="personalisation" class="pm-profile-panel" @if ($activeTab !== 'personalisation') hidden @endif>

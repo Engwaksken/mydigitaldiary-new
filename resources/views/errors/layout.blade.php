@@ -265,7 +265,7 @@
             }
         }
     </style>
-    <link rel="stylesheet" href="{{ asset('css/backdrop.css') }}?v={{ filemtime(public_path('css/backdrop.css')) }}">
+    @include('partials.backdrop')
 </head>
 <body>
 @php

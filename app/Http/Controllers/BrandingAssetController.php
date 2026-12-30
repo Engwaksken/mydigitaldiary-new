@@ -10,10 +10,10 @@ class BrandingAssetController extends Controller
 {
     public function show(string $asset): Response
     {
-        abort_unless(in_array($asset, ['logo', 'favicon'], true), 404);
+        abort_unless(in_array($asset, ['logo', 'favicon', 'background'], true), 404);
 
         $settings = SiteSetting::current();
-        $path = $asset === 'logo' ? $settings->logo_path : $settings->favicon_path;
+        $path = $settings->{$asset.'_path'};
 
         abort_if(! $path || ! Storage::disk('public')->exists($path), 404);
 
