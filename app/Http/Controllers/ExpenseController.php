@@ -24,6 +24,9 @@ class ExpenseController extends CrudController
     protected string $accent = 'rose';
     protected string $dateField = 'spent_at';
 
+    /** An expense is money already spent, so there is nothing to be reminded of. */
+    protected bool $offersReminder = false;
+
     /** Value of the budget picker's "+ Add new item" option. */
     private const NEW_BUDGET_ITEM = ExpenseBudgetLinkService::NEW_BUDGET_ITEM;
 

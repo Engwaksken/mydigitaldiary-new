@@ -226,7 +226,8 @@
                     message="Add one manually, duplicate a previous month, or upload/scan a budget."
                 />
             @else
-                <div class="pm-dt-wrap budget-dt-flat">
+                <x-status-filter rows="budget-rows" :options="['unspent' => 'Not spent', 'partly' => 'Partly spent', 'spent' => 'Spent', 'over' => 'Over budget']" />
+                <div class="pm-dt-wrap budget-dt-flat" id="budget-rows">
                     <table class="pm-dt">
                         <caption class="sr-only">Budget items for {{ $selectedMonth }}. Tick an item once it has been spent.</caption>
                         <thead>
@@ -245,7 +246,7 @@
                                     $isDebtPayment = data_get($item, 'application_type') === 'debt_payment';
                                     $budgetNotes = trim((string) $item->notes);
                                 @endphp
-                                <tr class="has-check">
+                                <tr class="has-check" id="budget-row-{{ $item->id }}" data-status="{{ $item->spendingStatus() }}">
                                     <td class="pm-dt-check">
                                         <input
                                             type="checkbox"
@@ -768,6 +769,12 @@
                     'pm-dt-pill ' + (wanted ? 'is-green' : 'is-slate');
 
                 status.textContent = data.status_label || (wanted ? 'In Expenses' : 'Not paid');
+
+                const row = document.getElementById('budget-row-' + id);
+                if (row && data.status_key) {
+                    row.dataset.status = data.status_key;
+                    window.pmRefreshStatusFilter('budget-rows');
+                }
 
                 const balance = document.getElementById('budget-balance-' + id);
                 if (balance && typeof data.balance_html === 'string') {

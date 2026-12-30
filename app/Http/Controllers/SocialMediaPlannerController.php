@@ -28,6 +28,7 @@ class SocialMediaPlannerController extends Controller
         $from = $validated['from'] ?? null;
         $to = $validated['to'] ?? null;
         $perPage = (int) ($validated['per_page'] ?? 10);
+        $status = $validated['status'] ?? null;
 
         $timezone = $request->user()->timezone
             ?: config('app.timezone', 'Africa/Kampala');
@@ -101,7 +102,7 @@ class SocialMediaPlannerController extends Controller
             : [];
 
         $posts = $query
-            ->when($validated['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
+            ->when($status, fn ($q) => $q->where('status', $status))
             ->orderByRaw('scheduled_at IS NULL')
             ->orderByDesc('scheduled_at')
             ->orderByDesc('id')
@@ -127,6 +128,7 @@ class SocialMediaPlannerController extends Controller
             'period',
             'from',
             'to',
+            'status',
             'perPage'
         ));
     }

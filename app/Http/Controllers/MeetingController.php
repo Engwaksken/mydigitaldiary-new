@@ -386,6 +386,12 @@ class MeetingController extends CrudController
             : 'Meeting reopened as scheduled.');
     }
 
+    /** Meetings have their own status pills, which also know "Missed". */
+    protected function statusOptions(): array
+    {
+        return [];
+    }
+
     public function index(Request $request)
     {
         $query = $this->visibleMeetingsQuery($request);

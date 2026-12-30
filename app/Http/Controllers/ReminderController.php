@@ -73,6 +73,16 @@ class ReminderController extends CrudController
      * item(s)" multi-select with that user's actual records from the
      * chosen module.
      */
+    protected function statusOptions(): array
+    {
+        return ['active' => 'Active', 'inactive' => 'Inactive'];
+    }
+
+    protected function applyStatus($query, string $status): void
+    {
+        $query->where('is_active', $status === 'active');
+    }
+
     public function index(Request $request)
     {
         $this->consolidation->syncUser($request->user());

@@ -157,6 +157,28 @@ abstract class CrudController extends Controller
      */
     protected string $dateField = 'created_at';
 
+    /** Whether the form offers "Also set a reminder" (needs a date field). */
+    protected bool $offersReminder = true;
+
+    /**
+     * The statuses the list can be filtered by: this module's own "status"
+     * field, or none. Override for a status that is not a form field.
+     *
+     * @return array<string, string> value => label
+     */
+    protected function statusOptions(): array
+    {
+        $field = collect($this->fields)->firstWhere('name', 'status');
+
+        return array_filter($field['options'] ?? [], fn ($value) => $value !== '', ARRAY_FILTER_USE_KEY);
+    }
+
+    /** @param  string  $status  a key of statusOptions() */
+    protected function applyStatus($query, string $status): void
+    {
+        $query->where($query->getModel()->qualifyColumn('status'), $status);
+    }
+
     public function index(Request $request)
     {
         $query = $this->model::where('user_id', $request->user()->id);
@@ -200,6 +222,14 @@ abstract class CrudController extends Controller
                     }
                 });
             }
+        }
+
+        // An unknown status is ignored, like an unknown period below.
+        $statusOptions = $this->statusOptions();
+        $status = $request->query('status');
+        $status = is_string($status) && isset($statusOptions[$status]) ? $status : null;
+        if ($status !== null) {
+            $this->applyStatus($query, $status);
         }
 
         // Period filter - daily/weekly/monthly/range, all relative to
@@ -270,6 +300,9 @@ abstract class CrudController extends Controller
             'accent' => $this->accent,
             'chart' => $this->chart($request),
             'search' => $search,
+            'status' => $status,
+            'statusOptions' => $statusOptions,
+            'offersReminder' => $this->offersReminder,
             'period' => $period,
             'from' => $from,
             'to' => $to,
@@ -423,7 +456,7 @@ abstract class CrudController extends Controller
 
         $item = $this->model::create($data);
 
-        if ($request->boolean('set_reminder')) {
+        if ($this->offersReminder && $request->boolean('set_reminder')) {
             $this->createLinkedReminder($request, $item);
         }
 
@@ -455,7 +488,7 @@ abstract class CrudController extends Controller
         $data = $request->validate($this->rules);
         $item->update($data);
 
-        if ($request->boolean('set_reminder')) {
+        if ($this->offersReminder && $request->boolean('set_reminder')) {
             $this->createLinkedReminder($request, $item);
         }
 

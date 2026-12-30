@@ -269,6 +269,21 @@
             </div>
         </div>
 
+        @if ($statusOptions)
+            <div>
+                <label for="crud-status-{{ $routeName }}" class="sr-only">Filter by status</label>
+                <select id="crud-status-{{ $routeName }}" name="status" class="pm-input text-sm">
+                    <option value="">All statuses</option>
+                    @foreach ($statusOptions as $value => $label)
+                        <option value="{{ $value }}" @selected($status === (string) $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
+        @endif
+        @if (filled($statusFilter ?? null))
+            <input type="hidden" name="status_filter" value="{{ $statusFilter }}">
+        @endif
+
         <div>
             <label for="crud-period-{{ $routeName }}" class="sr-only">Filter by period</label>
             <select id="crud-period-{{ $routeName }}" name="period" onchange="pmToggleCrudDateRange(this)" class="pm-input text-sm">
@@ -295,7 +310,7 @@
         <button type="submit" class="btn-primary text-white px-4 py-2.5 rounded-lg text-sm font-medium shadow-sm hover:shadow-md transition-all">
             Filter
         </button>
-        @if ($search || $period)
+        @if ($search || $period || $status)
             <a href="{{ route($routeName . '.index') }}" class="text-sm text-slate-500 hover:text-slate-700 transition-colors pb-2.5">
                 Clear
             </a>
@@ -433,8 +448,8 @@
                 <div class="md:col-span-2 xl:col-span-3 pm-card-bg rounded-xl border border-slate-100 p-10 text-center text-slate-400">
                     <i class="fa-solid fa-piggy-bank text-3xl mb-3 block opacity-30"></i>
                     <p>No savings goals found.</p>
-                    @if ($search)
-                        <p class="text-xs mt-1">Try a different search term.</p>
+                    @if ($search || $status)
+                        <p class="text-xs mt-1">Try a different search or status.</p>
                     @endif
                 </div>
             @endforelse
@@ -775,8 +790,8 @@
                     <tr class="pm-dt-empty">
                         <td colspan="{{ $pmTableColspan }}">
                             <i class="{{ $icon }} text-3xl mb-2 block opacity-30" aria-hidden="true"></i>
-                            @if (request()->filled('q') || request()->filled('period') || request()->filled('module'))
-                                No matching {{ strtolower($title) }}s. Try a different search or period.
+                            @if (request()->filled('q') || request()->filled('period') || request()->filled('module') || $status)
+                                No matching {{ strtolower($title) }}s. Try a different search or filter.
                             @else
                                 <span class="block text-slate-600 font-semibold">No {{ strtolower($title) }}s yet.</span>
                                 <span class="block text-xs mt-1">Your first entry takes less than a minute.</span>
@@ -938,7 +953,7 @@
             <div class="pm-modal-body">
                 @include('crud._fields', ['fields' => $fields, 'item' => null])
 
-                @if ($dateFieldName)
+                @if ($dateFieldName && $offersReminder)
                     <div class="pm-modal-section">
                         <div class="flex items-center gap-3 min-h-[46px] px-4 rounded-xl border border-slate-200 bg-slate-50">
                             <input type="checkbox" id="crud-set-reminder" name="set_reminder" value="1"

@@ -225,6 +225,16 @@
             </div>
 
             <div>
+                <label for="smp-status" class="block text-xs font-semibold text-slate-500 mb-1">Status</label>
+                <select id="smp-status" name="status" class="pm-input">
+                    <option value="">All statuses</option>
+                    @foreach (['draft' => 'Drafts', 'scheduled' => 'Scheduled', 'ready_to_share' => 'Ready to Post', 'published' => 'Published', 'failed' => 'Failed'] as $value => $label)
+                        <option value="{{ $value }}" @selected($status === $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div>
                 <label for="smp-period" class="block text-xs font-semibold text-slate-500 mb-1">Period</label>
                 <select id="smp-period"
                         name="period"

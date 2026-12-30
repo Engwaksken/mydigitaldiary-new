@@ -25,9 +25,16 @@ class BusinessInvoiceController extends Controller
     {
         $userId = $request->user()->id;
         $userInvoices = BusinessInvoice::query()->where('user_id', $userId);
+        $status = $request->query('status');
+        $status = in_array($status, ['unpaid', 'paid', 'overdue'], true) ? $status : null;
 
         return view('business-invoices.index', [
-            'invoices' => (clone $userInvoices)->with(['template', 'income'])->latest()->paginate(12),
+            'invoices' => (clone $userInvoices)
+                ->when($status === 'unpaid' || $status === 'paid', fn ($query) => $query->where('status', $status))
+                // Unpaid and past its due date, as counted below.
+                ->when($status === 'overdue', fn ($query) => $query->where('status', 'unpaid')->whereNotNull('due_date')->whereDate('due_date', '<', today()))
+                ->with(['template', 'income'])->latest()->paginate(12)->withQueryString(),
+            'status' => $status,
             'invoiceStats' => [
                 'total' => (clone $userInvoices)->count(),
                 'unpaid' => (clone $userInvoices)->where('status', 'unpaid')->count(),

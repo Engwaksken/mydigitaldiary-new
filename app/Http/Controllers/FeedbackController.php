@@ -40,6 +40,12 @@ class FeedbackController extends CrudController
         'rating' => 'nullable|integer|min:1|max:5',
     ];
 
+    /** Set by an admin, so it is not one of the form fields. */
+    protected function statusOptions(): array
+    {
+        return ['new' => 'New', 'reviewed' => 'Reviewed', 'resolved' => 'Resolved'];
+    }
+
     protected function stats(Request $request): array
     {
         $userId = $request->user()->id;
