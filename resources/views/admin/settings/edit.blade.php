@@ -506,6 +506,7 @@
 
                             <input
                                 type="number"
+                                data-amount-input
                                 id="monthly_price"
                                 name="monthly_price"
                                 step="0.01"

@@ -53,6 +53,21 @@ class ExpenseBudgetLinkTest extends TestCase
             ->assertSee('data-pm-form-tabs', false);
     }
 
+    public function test_expense_form_shows_the_budget_balance_above_the_amount(): void
+    {
+        $user = $this->subscriber();
+        $budget = $this->budgetItem($user, 'Rent', 500000);
+        Expense::create(['user_id' => $user->id, 'category' => 'Rent', 'amount' => 120000, 'spent_at' => now()->toDateString(), 'budget_id' => $budget->id]);
+
+        $response = $this->actingAs($user)->get(route('expenses.index'))->assertOk()
+            ->assertSee('data-planned="500000"', false)
+            ->assertSee('data-remaining="380000"', false)
+            ->assertSee('js/amount-input.js', false);
+
+        $response->assertSeeInOrder(['data-pm-budget-select', 'data-pm-budget-balance', 'name="amount"', 'name="category"'], false);
+        $this->assertMatchesRegularExpression('/<input[^>]*name="amount"[^>]*data-amount-input/s', $response->getContent());
+    }
+
     public function test_selecting_a_budget_item_links_the_expense_and_updates_spending(): void
     {
         $user = $this->subscriber();

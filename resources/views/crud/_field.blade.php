@@ -429,6 +429,7 @@
             value="{{ $old }}"
             @if ($placeholder) placeholder="{{ $placeholder }}" @endif
             @if ($field['type'] === 'number') step="0.01" @endif
+            @if ($field['money'] ?? false) data-amount-input @endif
             @if ($isRequired) required aria-required="true" @endif
             @if ($hasError) aria-invalid="true" @endif @if ($describedBy) aria-describedby="{{ $describedBy }}" @endif
             class="{{ $inputClasses }}"

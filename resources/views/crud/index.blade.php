@@ -1157,6 +1157,9 @@
                     value = field.options[value];
                 }
                 if (field.type === 'checkbox') { value = value && value !== '0' ? 'Yes' : 'No'; }
+                if (field.money && value !== '' && !Number.isNaN(Number(value))) {
+                    value = Number(value).toLocaleString('en', { maximumFractionDigits: 2 });
+                }
                 if (field.type === 'time' && value) {
                     var parts = String(value).match(/^(\d{1,2}):(\d{2})/);
                     if (parts) {

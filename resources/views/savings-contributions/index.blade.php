@@ -423,6 +423,7 @@
                     <span class="block text-xs font-bold text-slate-600 mb-1">Amount *</span>
                     <input id="contributionAmount"
                            type="number"
+                           data-amount-input
                            name="amount"
                            min="0.01"
                            step="0.01"

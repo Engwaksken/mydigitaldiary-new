@@ -349,7 +349,7 @@
 
             <div>
                 <label class="block text-sm font-bold mb-1">Budgeted Amount</label>
-                <input id="budget-amount" name="amount" type="number" min="0" step="0.01" required class="w-full rounded-lg border-slate-300">
+                <input id="budget-amount" name="amount" type="number" data-amount-input min="0" step="0.01" required class="w-full rounded-lg border-slate-300">
             </div>
 
             <div>
@@ -841,7 +841,7 @@
                     <input class="w-full rounded border-slate-300 text-sm mt-1.5" placeholder="Description (optional)" aria-label="Description" value="${escapeHtml(item.description || '')}">
                 </td>
                 <td class="pm-dt-aux">
-                    <input type="number" min="0" step="0.01" class="w-full rounded border-slate-300 text-sm text-right" placeholder="Amount" aria-label="Amount" value="${Number(item.planned_amount || 0)}">
+                    <input type="number" data-amount-input min="0" step="0.01" class="w-full rounded border-slate-300 text-sm text-right" placeholder="Amount" aria-label="Amount" value="${Number(item.planned_amount || 0)}">
                 </td>
                 <td class="pm-dt-aux">
                     <select class="w-full rounded border-slate-300 text-sm" aria-label="Period">

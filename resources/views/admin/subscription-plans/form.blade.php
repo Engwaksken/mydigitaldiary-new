@@ -134,7 +134,7 @@
                 <label for="flat_price" class="block text-sm font-medium text-slate-700 mb-1">
                     Flat Price <span class="text-slate-400 font-normal">({{ $settings->default_currency_code ?? 'UGX' }})</span>
                 </label>
-                    <input type="number" id="flat_price" name="flat_price" min="0" step="0.01"
+                    <input type="number" data-amount-input id="flat_price" name="flat_price" min="0" step="0.01"
                        value="{{ old('flat_price', $plan->flat_price) }}"
                        placeholder="Fixed total, not based on the monthly price"
                         class="pm-input">
@@ -154,7 +154,7 @@
                         <label for="additional_user_price" class="block text-sm font-medium text-slate-700 mb-1">
                             Additional User Price <span class="text-slate-400 font-normal">({{ $settings->default_currency_code ?? 'UGX' }})</span>
                         </label>
-                        <input type="number" id="additional_user_price" name="additional_user_price" min="0" step="0.01" value="{{ old('additional_user_price', $plan->additional_user_price) }}" placeholder="Blank = no extra members" class="pm-input">
+                        <input type="number" data-amount-input id="additional_user_price" name="additional_user_price" min="0" step="0.01" value="{{ old('additional_user_price', $plan->additional_user_price) }}" placeholder="Blank = no extra members" class="pm-input">
                     </div>
                 </div>
             </div>
