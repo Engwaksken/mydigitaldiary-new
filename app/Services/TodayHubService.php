@@ -5,10 +5,8 @@ namespace App\Services;
 use App\Models\Expense;
 use App\Models\Income;
 use App\Models\Meeting;
-use App\Models\Plan;
 use App\Models\ProjectTask;
 use App\Models\Reminder;
-use App\Models\SavingsGoal;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -24,7 +22,7 @@ use Illuminate\Support\Facades\Schema;
  *
  * Built from the same services the web DashboardController uses
  * (DailyPlannerRecurrenceService, DailyEngagementService, GrowthStrategyService,
- * PersonalProgressService, DailyReminderService, OnThisDayService). Every
+ * DashboardProgressService, DailyReminderService, OnThisDayService). Every
  * optional block is isolated so one failing source never hides the hub.
  */
 class TodayHubService
@@ -90,7 +88,7 @@ class TodayHubService
             'celebration' => data_get($engagement, 'celebration.title'),
             'get_started' => $this->getStarted($user, $tasks['total'], $reminders),
             'coming_up' => $this->comingUp($user, $now),
-            'rings' => $this->rings($user),
+            'rings' => app(DashboardProgressService::class)->rings($user),
             'money' => $this->money($user, $now),
             'on_this_day' => $this->onThisDay($user),
             'daily_reminders' => $reminders,
@@ -351,69 +349,6 @@ class TodayHubService
             'time' => $local?->toIso8601String(),
             'time_label' => $local ? $local->format('g:i A') : 'Today',
             'time_sort' => $local ? $local->format('H:i') : '99:99',
-        ];
-    }
-
-    /** Week / annual plans / savings / money health - only where data exists. */
-    private function rings(User $user): array
-    {
-        $progress = $this->safe(fn () => app(PersonalProgressService::class)->summary($user), []);
-        $weekly = (array) ($progress['weekly_review'] ?? []);
-        $health = (array) ($progress['financial_health'] ?? []);
-
-        $plans = $this->safe(function () use ($user) {
-            $query = Plan::where('user_id', $user->id)->where('plan_year', now()->year);
-
-            return [
-                'total' => (clone $query)->count(),
-                'completed' => (clone $query)->where('status', 'completed')->count(),
-                'progress' => (int) round((float) ((clone $query)->avg('progress_percent') ?? 0)),
-            ];
-        }, ['total' => 0, 'completed' => 0, 'progress' => 0]);
-
-        $savings = $this->safe(function () use ($user) {
-            $goals = SavingsGoal::where('user_id', $user->id)->withSum('contributions', 'amount')->get();
-
-            return ['saved' => (float) $goals->sum('contributions_sum_amount'), 'target' => (float) $goals->sum('target_amount')];
-        }, ['saved' => 0.0, 'target' => 0.0]);
-
-        $savingsPercent = $savings['target'] > 0
-            ? (int) min(100, round(($savings['saved'] / $savings['target']) * 100))
-            : null;
-
-        return [
-            [
-                'key' => 'week',
-                'label' => 'This week',
-                'value' => (int) ($weekly['completion_percent'] ?? 0),
-                'text' => (int) ($weekly['completed_tasks'] ?? 0).'/'.(int) ($weekly['total_tasks'] ?? 0).' tasks',
-                'unit' => '%',
-                'empty' => false,
-            ],
-            [
-                'key' => 'annual_plans',
-                'label' => 'Annual plans',
-                'value' => $plans['progress'],
-                'text' => $plans['total'] > 0 ? $plans['completed'].'/'.$plans['total'].' done' : 'Add a plan',
-                'unit' => '%',
-                'empty' => $plans['total'] === 0,
-            ],
-            [
-                'key' => 'savings',
-                'label' => 'Savings',
-                'value' => (int) ($savingsPercent ?? 0),
-                'text' => $savingsPercent !== null ? format_money($savings['saved']) : 'Set a target',
-                'unit' => '%',
-                'empty' => $savingsPercent === null,
-            ],
-            [
-                'key' => 'money_health',
-                'label' => 'Money health',
-                'value' => (int) ($health['score'] ?? 0),
-                'text' => (string) ($health['label'] ?? 'Getting started'),
-                'unit' => '',
-                'empty' => false,
-            ],
         ];
     }
 

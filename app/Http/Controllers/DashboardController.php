@@ -372,19 +372,6 @@ class DashboardController extends Controller
             ->limit(5)
             ->get();
 
-        $annualPlanTotal = Plan::where('user_id', $userId)
-            ->where('plan_year', now()->year)
-            ->count();
-
-        $annualPlanCompleted = Plan::where('user_id', $userId)
-            ->where('plan_year', now()->year)
-            ->where('status', 'completed')
-            ->count();
-
-        $annualPlanProgress = (int) round((float) (Plan::where('user_id', $userId)
-            ->where('plan_year', now()->year)
-            ->avg('progress_percent') ?? 0));
-
         // Only shown on the dashboard when actually relevant - a plain
         // individual subscriber never sees a "manage your team" prompt
         // for something they don't have.
@@ -403,6 +390,7 @@ class DashboardController extends Controller
             ? route($dailyInsight['route_name'])
             : route('daily-planner.index');
         $personalProgress = app(\App\Services\PersonalProgressService::class)->summary($request->user());
+        $progressRings = app(\App\Services\DashboardProgressService::class)->rings($request->user(), $personalProgress);
         $goalIntelligence = app(\App\Services\GoalIntelligenceService::class)->build($request->user());
         $notificationCenter = app(\App\Services\NotificationCenterService::class)->forUser($request->user(), 12);
 
@@ -476,9 +464,6 @@ class DashboardController extends Controller
             'upcomingNetworkFollowUps',
             'upcomingRelationshipCheckins',
             'annualPlans',
-            'annualPlanTotal',
-            'annualPlanCompleted',
-            'annualPlanProgress',
             'latestAiPlan',
             'hasAiAccess',
             'expiryNotification',
@@ -486,6 +471,7 @@ class DashboardController extends Controller
             'ownedOrganization',
             'dailyInsight',
             'personalProgress',
+            'progressRings',
             'goalIntelligence',
             'notificationCenter',
             'startDaySummary',
@@ -499,6 +485,16 @@ class DashboardController extends Controller
         ));
     }
 
+
+    /** The Progress cards on their own, for refreshing them in place. */
+    public function progress(Request $request)
+    {
+        return response()
+            ->view('dashboard.partials.progress-rings', [
+                'progressRings' => app(\App\Services\DashboardProgressService::class)->rings($request->user()),
+            ])
+            ->header('Cache-Control', 'private, no-store, max-age=0');
+    }
 
     public function refreshTodayInsight(Request $request)
     {
