@@ -1,5 +1,5 @@
 {{--
-    Expense form: pick a Budget item (pre-fills category + amount and links
+    Expense form: pick a Budget item (shows its balance, fills the category and links
     the expense so the budget's spent/remaining updates) or "+ Add new
     item" (free-text fields as usual, optionally also added to that
     month's budget). Rendered by crud/_field.blade.php for type
@@ -10,8 +10,14 @@
     $pmBudgetGroups = $field['groups'] ?? [];
     $pmBudgetOptionCount = collect($pmBudgetGroups)->sum(fn ($entries) => count($entries));
     $pmBudgetChoice = (string) ($old ?? '');
+    // An expense being edited is already counted in its budget's spending.
+    $pmCountedBudget = data_get($item, 'id') ? data_get($item, 'budget_id') : null;
 @endphp
-<div class="space-y-2" data-pm-budget-picker>
+<div class="space-y-2" data-pm-budget-picker
+     data-symbol="{{ $siteSettings->default_currency_symbol ?? 'UGX' }}"
+     data-decimals="{{ $siteSettings->default_currency_decimals ?? 0 }}"
+     data-counted-budget="{{ $pmCountedBudget }}"
+     data-counted-amount="{{ $pmCountedBudget ? data_get($item, 'amount') : '' }}">
     @if ($pmBudgetOptionCount > 8)
         <input type="search" class="pm-input text-sm" placeholder="Search budget items" aria-label="Search budget items" autocomplete="off" data-pm-budget-search>
     @endif
@@ -25,13 +31,25 @@
                     <option value="{{ $entry['id'] }}"
                             data-goal="{{ $entry['goal_id'] ?? '' }}"
                             data-category="{{ $entry['category'] }}"
-                            data-amount="{{ $entry['remaining'] > 0 ? $entry['remaining'] : $entry['planned'] }}"
+                            data-planned="{{ $entry['planned'] }}"
+                            data-remaining="{{ $entry['remaining'] }}"
                             @selected($pmBudgetChoice === (string) $entry['id'])>{{ $entry['label'] }}</option>
                 @endforeach
             </optgroup>
         @endforeach
         <option value="new" @selected($pmBudgetChoice === 'new')>+ Add new item</option>
     </select>
+
+    <div class="hidden rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm" data-pm-budget-balance>
+        <div class="flex flex-wrap items-baseline justify-between gap-x-3">
+            <span class="text-slate-600">Budget balance</span>
+            <strong class="text-slate-900" data-pm-balance-now></strong>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-x-3 text-xs text-slate-500">
+            <span role="status" data-pm-balance-note></span>
+            <button type="button" class="hidden font-semibold underline" data-pm-balance-use>Use full balance</button>
+        </div>
+    </div>
 
     <input type="hidden" name="goal_link_source" value="{{ old('goal_link_source') }}" data-pm-goal-source>
     <p class="hidden text-xs text-slate-500" role="status" data-pm-goal-hint></p>
@@ -77,6 +95,48 @@
             label.textContent = new Date(date.value + 'T00:00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
         }
 
+        function balanceOf(root) {
+            var parts = pickerParts(root);
+            var option = parts.select ? parts.select.options[parts.select.selectedIndex] : null;
+            if (!option || option.dataset.remaining === undefined) { return null; }
+            var balance = Number(option.dataset.remaining) || 0;
+            if (option.value === root.dataset.countedBudget) { balance += Number(root.dataset.countedAmount) || 0; }
+            return { now: balance, planned: Number(option.dataset.planned) || 0 };
+        }
+
+        // What is left of the chosen budget, and what this expense leaves.
+        function syncBalance(root) {
+            var box = root.querySelector('[data-pm-budget-balance]');
+            if (!box) { return; }
+            var balance = balanceOf(root);
+            box.classList.toggle('hidden', !balance);
+            if (!balance) { return; }
+
+            var decimals = Number(root.dataset.decimals) || 0;
+            var show = function (value) {
+                return root.dataset.symbol + ' ' + Math.abs(value).toLocaleString('en', {
+                    minimumFractionDigits: decimals, maximumFractionDigits: decimals
+                }) + (value < 0 ? ' over' : '');
+            };
+            var form = pickerParts(root).form;
+            var amount = form ? form.querySelector('[name="amount"]') : null;
+            var entered = amount ? Number(amount.value) || 0 : 0;
+            var left = balance.now - entered;
+
+            var now = box.querySelector('[data-pm-balance-now]');
+            now.textContent = show(balance.now);
+            now.classList.toggle('text-rose-600', balance.now < 0);
+            var note = box.querySelector('[data-pm-balance-note]');
+            note.textContent = entered > 0
+                ? 'After this expense: ' + show(left) + (left < 0 ? ' budget' : ' left')
+                : 'of ' + show(balance.planned) + ' planned';
+            note.classList.toggle('text-rose-600', entered > 0 && left < 0);
+
+            var itemized = document.getElementById('pm-expense-itemize-toggle');
+            box.querySelector('[data-pm-balance-use]').classList.toggle('hidden',
+                !amount || balance.now <= 0 || entered === balance.now || !!(itemized && itemized.checked));
+        }
+
         function applyChoice(root) {
             var parts = pickerParts(root);
             var option = parts.select ? parts.select.options[parts.select.selectedIndex] : null;
@@ -84,15 +144,10 @@
             if (!option || !form) { return; }
 
             var category = form.querySelector('[name="category"]');
-            var amount = form.querySelector('[name="amount"]');
 
             if (option.dataset.category !== undefined) {
-                // A budget item: pre-fill (amount stays editable).
+                // A budget item names the expense; the user enters its amount.
                 if (category) { category.value = option.dataset.category; category.dataset.pmFromBudget = '1'; }
-                var itemized = document.getElementById('pm-expense-itemize-toggle');
-                if (amount && !(itemized && itemized.checked)) {
-                    amount.value = option.dataset.amount || '';
-                }
             } else if (parts.select.value === 'new' && category) {
                 if (category.dataset.pmFromBudget === '1') { category.value = ''; }
                 delete category.dataset.pmFromBudget;
@@ -170,11 +225,23 @@
             var parts = pickerParts(root);
             if (!parts.select) { return; }
 
-            parts.select.addEventListener('change', function () { applyChoice(root); syncGoal(root, true); });
+            parts.select.addEventListener('change', function () { applyChoice(root); syncGoal(root, true); syncBalance(root); });
             if (parts.search) {
                 parts.search.addEventListener('input', function () { filterOptions(root); });
             }
+            root.querySelector('[data-pm-balance-use]').addEventListener('click', function () {
+                var amount = parts.form ? parts.form.querySelector('[name="amount"]') : null;
+                var balance = balanceOf(root);
+                if (!amount || !balance) { return; }
+                amount.value = balance.now;
+                amount.focus();
+                syncBalance(root);
+            });
             if (parts.form) {
+                // Amount, line items and the itemize tick all change what is left.
+                ['input', 'change', 'click'].forEach(function (type) {
+                    parts.form.addEventListener(type, function () { syncBalance(root); });
+                });
                 var goal = parts.form.querySelector('[name="personal_goal_id"]');
                 if (goal) { goal.addEventListener('change', function () { syncGoal(root, false); }); }
                 parts.form.addEventListener('reset', function () {
@@ -183,6 +250,7 @@
                         if (parts.search) { parts.search.value = ''; filterOptions(root); }
                         syncAddToBudget(root);
                         syncGoal(root, false);
+                        syncBalance(root);
                     }, 0);
                 });
                 var date = parts.form.querySelector('[name="spent_at"]');
@@ -191,6 +259,7 @@
             syncAddToBudget(root);
             syncMonthLabel(root);
             syncGoal(root, false);
+            syncBalance(root);
         }
 
         function initAll() {
@@ -206,10 +275,25 @@
                         syncAddToBudget(root);
                         syncMonthLabel(root);
                         syncGoal(root, false);
+                        root.dataset.countedBudget = (values && values.budget_id) || '';
+                        root.dataset.countedAmount = (values && values.amount) || '';
+                        syncBalance(root);
                     });
                 };
                 wrapped.pmBudgetWrapped = true;
                 window.openCrudEditModal = wrapped;
+            }
+
+            if (typeof window.openCrudCreateModal === 'function' && !window.openCrudCreateModal.pmBudgetWrapped) {
+                var create = window.openCrudCreateModal;
+                window.openCrudCreateModal = function () {
+                    document.querySelectorAll('[data-pm-budget-picker]').forEach(function (root) {
+                        root.dataset.countedBudget = '';
+                        root.dataset.countedAmount = '';
+                    });
+                    return create.apply(this, arguments);
+                };
+                window.openCrudCreateModal.pmBudgetWrapped = true;
             }
         }
 

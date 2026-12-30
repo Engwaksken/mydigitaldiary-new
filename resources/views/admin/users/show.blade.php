@@ -221,7 +221,7 @@
                     <h3 class="font-semibold text-slate-800">Personal recurring price override</h3>
                     <p class="text-xs text-slate-500">Applies only to this user's individual-plan checkout and renewals. Leave price blank to return to plan pricing.</p>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <input type="number" name="price" min="0" step="0.01" value="{{ old('price', $user->effectiveSubscriptionPrice()['price'] ?? '') }}" class="pm-input" placeholder="Price">
+                        <input type="number" data-amount-input name="price" min="0" step="0.01" value="{{ old('price', $user->effectiveSubscriptionPrice()['price'] ?? '') }}" class="pm-input" placeholder="Price">
                         <input type="text" name="currency_code" minlength="3" maxlength="3" value="{{ old('currency_code', $user->effectiveSubscriptionPrice()['currency_code'] ?? 'UGX') }}" class="pm-input" aria-label="Currency code">
                         <button type="submit" class="btn-primary text-white px-4 py-2 rounded-lg text-sm">Save personal price</button>
                     </div>

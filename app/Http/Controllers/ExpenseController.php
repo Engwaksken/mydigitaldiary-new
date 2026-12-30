@@ -31,10 +31,10 @@ class ExpenseController extends CrudController
         // Rendered by crud/_budget-picker.blade.php; its grouped options are
         // filled in per request by withBudgetOptions().
         ['tab' => 'Expense', 'name' => 'budget_id', 'label' => 'Budget item', 'type' => 'budget-picker', 'table' => 'hidden', 'placeholder' => 'Choose from budget or add new'],
-        ['tab' => 'Expense', 'name' => 'personal_goal_id', 'label' => 'Linked goal', 'type' => 'select', 'table' => 'hidden', 'placeholder' => 'No linked goal', 'options' => []],
+        ['tab' => 'Expense', 'name' => 'amount', 'label' => 'Amount', 'type' => 'number', 'required' => false, 'money' => true, 'placeholder' => 'Enter the amount, or add line items'],
         ['tab' => 'Expense', 'name' => 'category', 'label' => 'Category', 'type' => 'text', 'required' => true, 'placeholder' => 'e.g. Groceries, Rent, Transport'],
-        ['tab' => 'Expense', 'name' => 'amount', 'label' => 'Amount', 'type' => 'number', 'required' => false, 'money' => true, 'placeholder' => '0.00, or add line items'],
         ['tab' => 'Expense', 'name' => 'spent_at', 'label' => 'Date', 'type' => 'date', 'required' => true],
+        ['tab' => 'Expense', 'name' => 'personal_goal_id', 'label' => 'Linked goal', 'type' => 'select', 'table' => 'hidden', 'placeholder' => 'No linked goal', 'options' => []],
         ['tab' => 'Details', 'name' => 'payment_method', 'label' => 'Payment Method', 'type' => 'text', 'placeholder' => 'e.g. Cash, Card, Mobile Money'],
         ['tab' => 'Details', 'name' => 'notes', 'label' => 'Notes', 'type' => 'textarea'],
     ];

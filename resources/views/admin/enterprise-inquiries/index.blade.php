@@ -224,7 +224,7 @@
                                             </div>
                                             <div>
                                                 <label for="amount_{{ $inquiry->id }}" class="block text-xs font-medium text-slate-700 mb-1">Amount</label>
-                                                <input type="number" id="amount_{{ $inquiry->id }}" name="amount" min="0" step="0.01" class="pm-input text-sm">
+                                                <input type="number" data-amount-input id="amount_{{ $inquiry->id }}" name="amount" min="0" step="0.01" class="pm-input text-sm">
                                             </div>
                                         </div>
                                         <div>

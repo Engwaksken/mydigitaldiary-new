@@ -32,7 +32,7 @@
                     '<input type="number" name="items[' + index + '][quantity]" placeholder="Qty" value="1" min="0.01" step="0.01" inputmode="decimal" class="pm-input text-sm pm-expense-item-qty" required>' +
                 '</div>' +
                 '<div class="col-span-2 pm-expense-price"><label class="pm-expense-item-label">Unit Price</label>' +
-                    '<input type="number" name="items[' + index + '][unit_price]" placeholder="Unit price" step="0.01" inputmode="decimal" class="pm-input text-sm pm-expense-item-price" required>' +
+                    '<input type="number" data-amount-input name="items[' + index + '][unit_price]" placeholder="Unit price" step="0.01" inputmode="decimal" class="pm-input text-sm pm-expense-item-price" required>' +
                 '</div>' +
                 '<div class="col-span-2 pm-expense-total-wrap"><label class="pm-expense-item-label">Line Total</label><div class="flex items-center min-h-[44px] text-sm font-semibold text-slate-700 pm-expense-item-total">' + pmFormatMoney(0) + '</div></div>' +
                 '<div class="col-span-1 flex items-end h-full pb-1 pm-expense-remove">' +
@@ -216,7 +216,9 @@
                         '<div id="pm-receipt-status" class="text-xs mt-2 text-slate-600"></div>' +
                     '</div>' +
                 '</div>';
-            amountWrapper.parentNode.insertBefore(receipt, amountWrapper);
+            // Above the budget, so the amount stays right under its balance.
+            var budgetPicker = amountWrapper.parentNode.querySelector('[data-pm-budget-picker]');
+            amountWrapper.parentNode.insertBefore(receipt, budgetPicker ? budgetPicker.parentNode : amountWrapper);
 
             receipt.querySelector('#pm-receipt-scan-btn').addEventListener('click', function () {
                 receipt.querySelector('#pm-receipt-camera').click();
