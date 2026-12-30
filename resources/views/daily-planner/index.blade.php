@@ -502,7 +502,8 @@
                 @method('DELETE')
                 <input type="hidden" name="occurrence_date" value="{{ $date->toDateString() }}">
 
-                <div class="pm-dt-wrap dp-dt-flat">
+                <x-status-filter rows="dp-task-rows" :options="['pending' => 'Pending', 'completed' => 'Completed']" />
+                <div class="pm-dt-wrap dp-dt-flat" id="dp-task-rows">
                     <table class="pm-dt">
                         <caption class="sr-only">Tasks for {{ $date->format('l, d M Y') }}</caption>
                         <thead>
@@ -528,7 +529,7 @@
                                         default => 'is-amber',
                                     };
                                 @endphp
-                                <tr class="dp-timeline-row has-check {{ $item->is_completed ? 'bg-slate-50/70' : '' }}">
+                                <tr data-status="{{ $item->is_completed ? 'completed' : 'pending' }}" class="dp-timeline-row has-check {{ $item->is_completed ? 'bg-slate-50/70' : '' }}">
                                     <td class="pm-dt-check">
                                         <input class="daily-row" type="checkbox" name="ids[]" value="{{ $item->id }}" data-pending="{{ $item->is_completed ? '0' : '1' }}" aria-label="Select {{ $item->title }}">
                                     </td>
@@ -801,7 +802,7 @@
                                 <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
                                 <input
                                     type="search"
-                                    name="history_search"
+                                    name="history_q"
                                     value="{{ $historySearch }}"
                                     class="pm-input w-full pl-9"
                                     placeholder="Search plan title, notes or task..."
@@ -2120,7 +2121,9 @@
     });
 
     document.getElementById('dailySelectAll')?.addEventListener('change', function () {
-        document.querySelectorAll('.daily-row').forEach(cb => cb.checked = this.checked);
+        document.querySelectorAll('.daily-row').forEach(cb => {
+            cb.checked = this.checked && cb.closest('tr').style.display !== 'none';
+        });
         updateBulkCompleteButton();
     });
 

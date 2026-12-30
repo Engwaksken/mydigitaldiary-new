@@ -259,6 +259,7 @@ class BudgetController extends Controller
                     'message' => $message,
                     'data' => $budget->appendSpending(),
                     'status_label' => $budget->paymentLabel(),
+                    'status_key' => $budget->spendingStatus(),
                     'balance_html' => view('budgets._balance', ['item' => $budget])->render(),
                     'month_balance_html' => money(
                         Budget::query()->withSpending()

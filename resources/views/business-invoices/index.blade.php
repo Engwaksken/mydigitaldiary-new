@@ -115,6 +115,12 @@
 
         <section id="invoice-page-panel-list" role="tabpanel" aria-labelledby="invoice-page-tab-list" data-page-panel="list" class="pm-card-bg overflow-hidden rounded-2xl border border-slate-100 shadow-sm">
             <div class="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"><div><h2 class="text-lg font-bold text-slate-800">Your invoices</h2><p class="text-sm text-slate-500">Paid invoice amounts appear in Finance <i class="fa-solid fa-arrow-right mx-1" aria-hidden="true"></i> Income.</p></div><button type="button" data-open-create class="btn-primary inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white"><i class="fa-solid fa-plus" aria-hidden="true"></i> New invoice</button></div>
+            <nav class="pm-tab-links flex flex-wrap gap-2 border-b border-slate-100 p-3 sm:px-5" aria-label="Filter by status">
+                @foreach (['' => ['All', 'total'], 'unpaid' => ['Unpaid', 'unpaid'], 'paid' => ['Paid', 'paid'], 'overdue' => ['Overdue', 'overdue']] as $value => [$label, $count])
+                    <a href="{{ route('business-invoices.index', $value ? ['status' => $value] : []) }}" @if((string) $status === $value) aria-current="true" @endif
+                       class="px-3 py-1.5 rounded-full border text-sm font-medium transition-colors {{ (string) $status === $value ? 'border-[var(--brand-1)] bg-[var(--brand-1)] text-white' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100' }}">{{ $label }} {{ number_format($invoiceStats[$count]) }}</a>
+                @endforeach
+            </nav>
             <form id="invoice-bulk-delete-form" method="POST" action="{{ route('business-invoices.bulk-delete') }}" class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 p-3 sm:px-5">
                 @csrf
                 <p class="text-sm text-slate-600"><span id="invoice-selection-count">0</span> selected <span class="text-xs text-slate-500">· Paid invoices cannot be bulk deleted</span></p>
@@ -145,7 +151,7 @@
                                 </x-row-menu></td>
                             </tr>
                         @empty
-                            <tr><td colspan="7" class="px-4 py-10 text-center text-slate-500">No invoices yet. Use Create invoice to get started.</td></tr>
+                            <tr><td colspan="7" class="px-4 py-10 text-center text-slate-500">{{ $status ? 'No invoices match this filter.' : 'No invoices yet. Use Create invoice to get started.' }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>

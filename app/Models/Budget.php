@@ -154,6 +154,18 @@ class Budget extends Model
         };
     }
 
+    /** The Budgets page's status filter, with the same statuses as the app. */
+    public function spendingStatus(): string
+    {
+        return match (true) {
+            $this->remaining_amount < 0 => 'over',
+            (bool) $this->is_expensed => 'spent',
+            $this->spent_amount > 0 && $this->remaining_amount > 0 => 'partly',
+            $this->spent_amount > 0 => 'spent',
+            default => 'unspent',
+        };
+    }
+
     /** What is still to be spent; a ticked item is settled, so only overspending counts. */
     public function openBalance(): float
     {
