@@ -131,27 +131,7 @@ class PersonalProgressService
         $weekStartUtc = $weekStart->copy()->startOfDay()->utc();
         $weekEndUtc = $weekEnd->copy()->endOfDay()->utc();
 
-        $dailyPlans = DailyPlan::where('user_id', $userId)
-            ->whereBetween('plan_date', [$weekStartDate, $weekEndDate])
-            ->withCount([
-                'items as completed_items_count' => fn ($q) => $q->where('is_completed', true),
-                'items as total_items_count',
-            ])->get();
-
-        $dailyCompleted = (int) $dailyPlans->sum('completed_items_count');
-        $dailyTotal = (int) $dailyPlans->sum('total_items_count');
-
-        $projectCompleted = ProjectTask::where('user_id', $userId)
-            ->where('status', 'completed')
-            ->whereBetween('updated_at', [$weekStartUtc, $weekEndUtc])
-            ->count();
-
-        $projectTotal = ProjectTask::where('user_id', $userId)
-            ->whereBetween('due_date', [$weekStartDate, $weekEndDate])
-            ->count();
-
-        $completedTasks = $dailyCompleted + $projectCompleted;
-        $totalTasks = $dailyTotal + $projectTotal;
+        $weekTasks = $this->weekTasks($userId, $weekStart, $weekEnd);
 
         $exerciseSessions = ExerciseLog::where('user_id', $userId)
             ->whereBetween('performed_at', [$weekStartUtc, $weekEndUtc])
@@ -195,16 +175,52 @@ class PersonalProgressService
             'weekly_review' => [
                 'period' => $weekStart->format('d M').' - '.$weekEnd->format('d M'),
                 'is_current_period' => $weekStart->isSameDay($localNow->copy()->startOfWeek()),
-                'completed_tasks' => $completedTasks,
-                'total_tasks' => $totalTasks,
-                'completion_percent' => $totalTasks > 0
-                    ? min(100, (int) round(($completedTasks / $totalTasks) * 100))
-                    : 0,
+                'completed_tasks' => $weekTasks['completed'],
+                'total_tasks' => $weekTasks['total'],
+                'completion_percent' => $weekTasks['percent'],
                 'income' => $weeklyIncome,
                 'expenses' => $weeklyExpenses,
                 'saved' => $weeklySaved,
                 'exercise_sessions' => $exerciseSessions,
             ],
+        ];
+    }
+
+    /**
+     * Tasks planned for a week and how many are done: Daily Planner tasks
+     * (each day of a repeating task counts, with its own tick) plus project
+     * tasks due that week or finished during it.
+     *
+     * @return array{completed:int, total:int, percent:int}
+     */
+    public function weekTasks(int $userId, Carbon $weekStart, Carbon $weekEnd): array
+    {
+        $daily = app(DailyPlannerRecurrenceService::class)->statisticsForRange($userId, $weekStart, $weekEnd);
+
+        // The web saves a finished project task as "done"; the API also
+        // accepts "completed".
+        $finished = ['done', 'completed'];
+        $projectTasks = ProjectTask::where('user_id', $userId)
+            ->where('is_archived', false)
+            ->where(fn ($query) => $query
+                ->where(fn ($due) => $due
+                    ->whereDate('due_date', '>=', $weekStart->toDateString())
+                    ->whereDate('due_date', '<=', $weekEnd->toDateString()))
+                ->orWhere(fn ($done) => $done
+                    ->whereIn('status', $finished)
+                    ->whereBetween('updated_at', [
+                        $weekStart->copy()->startOfDay()->utc(),
+                        $weekEnd->copy()->endOfDay()->utc(),
+                    ])))
+            ->get(['id', 'status']);
+
+        $completed = $daily['completed'] + $projectTasks->whereIn('status', $finished)->count();
+        $total = $daily['total'] + $projectTasks->count();
+
+        return [
+            'completed' => $completed,
+            'total' => $total,
+            'percent' => $total > 0 ? (int) round(($completed / $total) * 100) : 0,
         ];
     }
 
@@ -266,7 +282,7 @@ class PersonalProgressService
 
         return DailyPlan::where('user_id', $userId)->whereBetween('plan_date', [$startDate, $endDate])->exists()
             || ProjectTask::where('user_id', $userId)->whereBetween('due_date', [$startDate, $endDate])->exists()
-            || ProjectTask::where('user_id', $userId)->where('status', 'completed')->whereBetween('updated_at', [$startUtc, $endUtc])->exists()
+            || ProjectTask::where('user_id', $userId)->whereIn('status', ['done', 'completed'])->whereBetween('updated_at', [$startUtc, $endUtc])->exists()
             || Income::where('user_id', $userId)->whereBetween('received_at', [$startDate, $endDate])->exists()
             || Expense::where('user_id', $userId)->whereBetween('spent_at', [$startDate, $endDate])->exists()
             || SavingsContribution::where('user_id', $userId)->whereBetween('contributed_at', [$startDate, $endDate])->exists()

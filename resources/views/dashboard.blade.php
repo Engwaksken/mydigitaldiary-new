@@ -25,16 +25,6 @@
     $firstName = trim(explode(' ', auth()->user()->name ?? 'User')[0] ?? 'User');
     $money = static fn ($value) => money($value);
 
-    // PersonalProgressService returns one nested payload. The dashboard cards
-    // read these two child arrays directly, so bind them here instead of
-    // silently falling back to zero when the variables are not defined.
-    $financialHealth = is_array($personalProgress ?? null)
-        ? ($personalProgress['financial_health'] ?? [])
-        : [];
-    $weeklyReview = is_array($personalProgress ?? null)
-        ? ($personalProgress['weekly_review'] ?? [])
-        : [];
-
     $toneMap = [
         'emerald' => ['bg' => '#ecfdf5', 'fg' => '#047857', 'border' => '#a7f3d0'],
         'rose' => ['bg' => '#fff1f2', 'fg' => '#be123c', 'border' => '#fecdd3'],
@@ -195,47 +185,6 @@
         $tdAgenda->push(['icon' => 'fa-clipboard-check', 'tone' => 'sky', 'title' => $projectTask->title, 'time' => null, 'url' => route('project-tasks.index')]);
     }
     $tdAgenda = $tdAgenda->sortBy(fn ($row) => $row['time'] ? $row['time']->format('H:i') : '99:99')->values();
-
-    // Progress rings - only where data already exists; otherwise a one-tap setup link.
-    $tdSavingsPercent = ($totalSavingsTarget ?? 0) > 0 ? (int) min(100, round((($totalSaved ?? 0) / $totalSavingsTarget) * 100)) : null;
-    $tdRings = [
-        [
-            'label' => 'This week',
-            'value' => (int) ($weeklyReview['completion_percent'] ?? 0),
-            'text' => (int) ($weeklyReview['completed_tasks'] ?? 0).'/'.(int) ($weeklyReview['total_tasks'] ?? 0).' tasks',
-            'color' => '#7c3aed',
-            'url' => route('activity'),
-            'empty' => false,
-            'hint' => 'Share of this week’s planned tasks you have completed.',
-        ],
-        [
-            'label' => 'Annual plans',
-            'value' => (int) ($annualPlanProgress ?? 0),
-            'text' => ($annualPlanTotal ?? 0) > 0 ? (int) ($annualPlanCompleted ?? 0).'/'.(int) $annualPlanTotal.' done' : 'Add a plan',
-            'color' => '#2563eb',
-            'url' => route('annual-plans.index'),
-            'empty' => ($annualPlanTotal ?? 0) === 0,
-            'hint' => 'Average progress across this year’s plans.',
-        ],
-        [
-            'label' => 'Savings',
-            'value' => (int) ($tdSavingsPercent ?? 0),
-            'text' => $tdSavingsPercent !== null ? $money($totalSaved ?? 0) : 'Set a target',
-            'color' => '#0d9488',
-            'url' => route('savings-goals.index'),
-            'empty' => $tdSavingsPercent === null,
-            'hint' => 'Saved so far against all savings goal targets.',
-        ],
-        [
-            'label' => 'Money health',
-            'value' => (int) ($financialHealth['score'] ?? 0),
-            'text' => $financialHealth['label'] ?? 'Getting started',
-            'color' => '#d97706',
-            'url' => route('financial-planner.index'),
-            'empty' => false,
-            'hint' => 'Score out of 100 from this month’s income, spending and saving.',
-        ],
-    ];
 
     // Get-started checklist (server-known steps; "install" is resolved in the browser).
     $tdActivationSteps = collect(data_get($growth, 'activation.steps', []))->keyBy(fn ($s) => is_array($s) ? ($s['key'] ?? '') : ($s->key ?? ''));
@@ -966,24 +915,8 @@
                 <a href="{{ route('monthly-review') }}" class="td-link">Month in review</a>
             @endif
         </div>
-        <div class="td-rings">
-            @foreach ($tdRings as $ring)
-                <a href="{{ $ring['url'] }}" class="td-ring-card {{ $ring['empty'] ? 'empty' : '' }}" title="{{ $ring['hint'] }}">
-                    <div class="td-ring" style="--p:{{ $ring['empty'] ? 0 : min(100, max(0, $ring['value'])) }};--c:{{ $ring['color'] }}">
-                        <div class="td-ring-num">
-                            @if ($ring['empty'])
-                                <i class="fa-solid fa-plus" style="color:{{ $ring['color'] }}"></i>
-                            @else
-                                {{ $ring['value'] }}{{ $ring['label'] === 'Money health' ? '' : '%' }}
-                            @endif
-                        </div>
-                    </div>
-                    <div class="min-w-0">
-                        <div class="td-ring-label">{{ $ring['label'] }}</div>
-                        <div class="td-ring-text">{{ $ring['text'] }}</div>
-                    </div>
-                </a>
-            @endforeach
+        <div class="td-rings" id="td-progress-rings" data-url="{{ route('dashboard.progress') }}">
+            @include('dashboard.partials.progress-rings')
         </div>
     </section>
 
@@ -1617,6 +1550,38 @@
         set(key, value) { try { localStorage.setItem(key, value); } catch (_) {} },
     };
 
+    /* ---- Progress cards ------------------------------------------------- */
+    const rings = document.getElementById('td-progress-rings');
+    let ringsRequest = 0;
+
+    // Best effort: on any failure the figures already shown stay put.
+    async function refreshRings() {
+        if (!rings) return;
+        const request = ++ringsRequest;
+        try {
+            const response = await fetch(rings.dataset.url, {
+                credentials: 'same-origin',
+                cache: 'no-store',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            // A redirect means the session ended: that is the sign-in page.
+            if (!response.ok || response.redirected) return;
+            const html = await response.text();
+            if (request === ringsRequest) rings.innerHTML = html;
+        } catch (_) {}
+    }
+
+    // Back to this tab, e.g. after ticking something off on the phone.
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') refreshRings();
+    });
+
+    // The Back button can restore this page exactly as it was left, with old
+    // tasks as well as old progress, so load it again.
+    window.addEventListener('pageshow', event => {
+        if (event.persisted) window.location.reload();
+    });
+
     /* ---- Quick check-off ------------------------------------------------ */
     const ring = document.getElementById('td-today-ring');
     const doneEl = document.getElementById('td-done-count');
@@ -1663,6 +1628,7 @@
                     body: JSON.stringify({ occurrence_date: button.dataset.date, respond: 'json' }),
                 });
                 if (!response.ok) throw new Error('toggle failed');
+                refreshRings();
             } catch (_) {
                 row.classList.toggle('is-done', wasDone);
                 button.setAttribute('aria-pressed', String(wasDone));

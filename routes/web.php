@@ -336,6 +336,7 @@ Route::middleware(['auth', 'verified', \App\Http\Middleware\EnsureSubscribedOrOr
     Route::get('/getting-started', [\App\Http\Controllers\OnboardingController::class, 'show'])->name('onboarding.show');
     Route::post('/getting-started', [\App\Http\Controllers\OnboardingController::class, 'store'])->name('onboarding.store');
     Route::get('/dashboard', DashboardController::class . '@index')->name('dashboard');
+    Route::get('/dashboard/progress', [DashboardController::class, 'progress'])->name('dashboard.progress');
     Route::post('/dashboard/today-insight/refresh', [DashboardController::class, 'refreshTodayInsight'])->middleware('throttle:5,1')->name('dashboard.today-insight.refresh');
     Route::get('/activity', DashboardController::class . '@activity')->name('activity');
     Route::get('wellbeing/steps', [\App\Http\Controllers\DailyStepController::class, 'show'])->name('wellbeing.steps');
