@@ -341,7 +341,7 @@ abstract class CrudController extends Controller
         $monthParam = $request->query('cal_month', now()->format('Y-m'));
 
         try {
-            $start = \Illuminate\Support\Carbon::createFromFormat('Y-m', $monthParam)->startOfMonth();
+            $start = \Illuminate\Support\Carbon::createFromFormat('!Y-m', $monthParam)->startOfMonth();
         } catch (\Throwable $e) {
             $start = now()->startOfMonth();
         }

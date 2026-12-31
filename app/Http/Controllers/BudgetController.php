@@ -21,8 +21,8 @@ class BudgetController extends Controller
     public function index(Request $request): View
     {
         $selectedMonth = $this->normaliseMonth((string) $request->query('budget_month', now()->format('Y-m')));
-        $previousMonth = \Carbon\Carbon::createFromFormat('Y-m', $selectedMonth)->subMonthNoOverflow()->format('Y-m');
-        $nextMonth = \Carbon\Carbon::createFromFormat('Y-m', $selectedMonth)->addMonthNoOverflow()->format('Y-m');
+        $previousMonth = \Carbon\Carbon::createFromFormat('!Y-m', $selectedMonth)->subMonthNoOverflow()->format('Y-m');
+        $nextMonth = \Carbon\Carbon::createFromFormat('!Y-m', $selectedMonth)->addMonthNoOverflow()->format('Y-m');
 
         $tableExists = false;
         $columns = [];

@@ -26,8 +26,8 @@
     $availableMonths = collect($availableMonths ?? [$selectedMonth]);
     $expenseLinkingReady = (bool) ($expenseLinkingReady ?? false);
 
-    $previousMonth = $previousMonth ?? \Carbon\Carbon::createFromFormat('Y-m', $selectedMonth)->subMonthNoOverflow()->format('Y-m');
-    $nextMonth = $nextMonth ?? \Carbon\Carbon::createFromFormat('Y-m', $selectedMonth)->addMonthNoOverflow()->format('Y-m');
+    $previousMonth = $previousMonth ?? \Carbon\Carbon::createFromFormat('!Y-m', $selectedMonth)->subMonthNoOverflow()->format('Y-m');
+    $nextMonth = $nextMonth ?? \Carbon\Carbon::createFromFormat('!Y-m', $selectedMonth)->addMonthNoOverflow()->format('Y-m');
     $total = (float) ($total ?? $items->sum(fn($item) => (float) data_get($item, 'amount', 0)));
     $expensedCount = (int) ($expensedCount ?? 0);
     $pageLoadWarning = $pageLoadWarning ?? null;
@@ -41,11 +41,11 @@
         ? $items->filter(fn ($item) => (bool) data_get($item, 'is_expensed'))->count()
         : 0;
 
-    $previousMonth = \Illuminate\Support\Carbon::createFromFormat('Y-m', $selectedMonth)
+    $previousMonth = \Illuminate\Support\Carbon::createFromFormat('!Y-m', $selectedMonth)
         ->subMonthNoOverflow()
         ->format('Y-m');
 
-    $nextMonth = \Illuminate\Support\Carbon::createFromFormat('Y-m', $selectedMonth)
+    $nextMonth = \Illuminate\Support\Carbon::createFromFormat('!Y-m', $selectedMonth)
         ->addMonthNoOverflow()
         ->format('Y-m');
 @endphp

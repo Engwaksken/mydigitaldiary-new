@@ -13,7 +13,7 @@ class MonthlyReviewController extends Controller
         $timezone = $request->user()->timezone ?: 'Africa/Kampala';
         $request->validate(['month' => ['nullable','date_format:Y-m']]);
         $month = $request->filled('month')
-            ? Carbon::createFromFormat('Y-m', $request->string('month'), $timezone)->startOfMonth()
+            ? Carbon::createFromFormat('!Y-m', $request->string('month'), $timezone)->startOfMonth()
             : Carbon::now($timezone)->startOfMonth();
 
         return view('monthly-review.index', [

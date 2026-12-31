@@ -2,7 +2,7 @@
     $selectedBudgetMonth = $selectedBudgetMonth ?? now()->format('Y-m');
     $monthlyBudgetItems = $monthlyBudgetItems ?? collect();
     $availableBudgetMonths = $availableBudgetMonths ?? collect([$selectedBudgetMonth]);
-    $nextMonth = \Illuminate\Support\Carbon::createFromFormat('Y-m', $selectedBudgetMonth)
+    $nextMonth = \Illuminate\Support\Carbon::createFromFormat('!Y-m', $selectedBudgetMonth)
         ->addMonthNoOverflow()
         ->format('Y-m');
 
