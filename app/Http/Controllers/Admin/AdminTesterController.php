@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\UserActivityDay;
 use App\Services\CampaignAudience;
 use App\Services\TesterExport;
+use App\Services\TesterJoiningSteps;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -22,7 +23,7 @@ use Illuminate\View\View;
 
 class AdminTesterController extends Controller
 {
-    public function index(Request $request, CampaignAudience $audience): View
+    public function index(Request $request, CampaignAudience $audience, TesterJoiningSteps $steps): View
     {
         $status = (string) $request->query('status', '');
         $search = trim((string) $request->query('q', ''));
@@ -41,6 +42,13 @@ class AdminTesterController extends Controller
 
         return view('admin.testers.index', [
             'testers' => $testers,
+            // user id => latest joining steps email
+            'steps' => EmailCampaignRecipient::query()->whereIn('user_id', $testers->pluck('user_id'))
+                ->whereHas('campaign', fn ($query) => $query->where('type', EmailCampaign::TEST_INVITE))
+                ->orderBy('id')->get()->keyBy('user_id'),
+            'stepProblems' => $settings->release_status === EngagementSetting::PRODUCTION ? [] : $steps->problems(),
+            'needAccess' => $settings->usesGoogleGroup() || $settings->release_status === EngagementSetting::PRODUCTION ? 0
+                : $current()->whereNull('added_to_play_at')->count(),
             'groupUrl' => $settings->usesGoogleGroup() ? $settings->google_group_url : null,
             'labels' => TesterProfile::labels($settings->usesGoogleGroup()),
             'status' => $status,
@@ -116,7 +124,7 @@ class AdminTesterController extends Controller
         EngagementAudit::log('testers.marked_on_play_list', ['count' => $count]);
 
         return back()->with($count ? 'success' : 'error', $count
-            ? "{$count} ".str('tester')->plural($count).' marked as on the Play Console list. You can now send them the closed test invitation.'
+            ? "{$count} ".str('tester')->plural($count).' marked as on the Play Console list. The joining steps will be emailed to them automatically.'
             : 'None of these testers are waiting to be added. Export them for Google Play first.');
     }
 

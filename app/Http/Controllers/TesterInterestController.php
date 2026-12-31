@@ -57,7 +57,9 @@ class TesterInterestController extends Controller
                 'withdrawn_at' => null,
             ] + ($sameEmail ? [] : ['exported_at' => null, 'added_to_play_at' => null, 'self_reported_joined_at' => null]));
 
-            return redirect()->to($request->fullUrl())->with('status', 'Thank you. Your details have been saved.');
+            return redirect()->to($request->fullUrl())->with('status', EngagementSetting::current()->usesGoogleGroup()
+                ? 'Thank you. Follow the steps below to join. We will email them to you too.'
+                : 'Thank you. Your details have been saved.');
         }
 
         abort_if($tester === null, 404);

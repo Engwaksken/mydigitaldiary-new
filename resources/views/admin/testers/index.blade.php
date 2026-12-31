@@ -17,11 +17,24 @@
 
     @if ($groupUrl)
         <div class="apple-surface p-4 flex flex-wrap items-center justify-between gap-3">
-            <p class="text-sm text-slate-700"><strong>Testers join through your Google Group.</strong> There is no CSV to upload. The group's member list shows who has joined it.</p>
+            <p class="text-sm text-slate-700"><strong>Testers join through your Google Group.</strong> There is no CSV to upload, and the joining steps are emailed to each person when they agree. The group's member list shows who has joined it.</p>
             <div class="flex flex-wrap gap-2">
                 <a href="{{ $groupUrl }}" target="_blank" rel="noopener" class="apple-btn">Open the group</a>
                 <a href="{{ route('admin.campaigns.create', ['type' => 'test_invite']) }}" class="apple-btn apple-btn-primary">Email the joining steps</a>
             </div>
+        </div>
+    @endif
+
+    @if ($stepProblems)
+        <div role="alert" class="apple-surface p-4 text-sm text-rose-700">
+            <strong>Joining steps are not being emailed.</strong> {{ implode(' ', $stepProblems) }}
+            <a href="{{ route('admin.testers.settings') }}" class="apple-link">Open Testing settings</a>
+        </div>
+    @endif
+    @if ($needAccess)
+        <div role="status" class="apple-surface p-4 text-sm text-slate-700">
+            <strong>{{ $needAccess }} {{ str('person')->plural($needAccess) }} agreed and {{ $needAccess === 1 ? 'is' : 'are' }} waiting for you.</strong>
+            Export them, add the file to your tester list in Play Console, then tick them and choose <em>Mark ticked as on Play list</em>. The joining steps are then emailed automatically.
         </div>
     @endif
 
@@ -56,7 +69,7 @@
                 <thead>
                     <tr>
                         <th><input type="checkbox" id="tester-all" aria-label="Tick everyone on this page" class="rounded border-slate-300"></th>
-                        <th>User</th><th>Google account</th><th>Agreed</th><th>Status</th>
+                        <th>User</th><th>Google account</th><th>Agreed</th><th>Status</th><th>Joining steps</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -70,9 +83,14 @@
                             <td>{{ $tester->google_email }}</td>
                             <td class="whitespace-nowrap">{{ $tester->consent_at->format('j M Y') }}</td>
                             <td class="whitespace-nowrap">{{ $tester->statusLabel($labels) }}</td>
+                            @php($step = $steps[$tester->user_id] ?? null)
+                            <td class="whitespace-nowrap">
+                                {{ $step === null ? 'Not emailed' : ($step->sent_at ? 'Emailed '.$step->sent_at->format('j M Y') : \App\Models\EmailCampaignRecipient::LABELS[$step->status]) }}
+                                @if ($step?->reason && ! $step->sent_at)<div class="text-xs text-slate-500 whitespace-normal">{{ $step->reason }}</div>@endif
+                            </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="py-12 text-center text-slate-500">
+                        <tr><td colspan="6" class="py-12 text-center text-slate-500">
                             No testers here yet. <a class="apple-link" href="{{ route('admin.campaigns.create', ['type' => 'recruitment']) }}">Ask your users to join</a>
                         </td></tr>
                     @endforelse

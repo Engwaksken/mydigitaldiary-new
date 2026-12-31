@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Campaigns;
 
+use App\Mail\CampaignMail;
 use App\Models\EmailCampaign;
 use App\Models\EngagementAudit;
 use App\Models\EngagementSetting;
@@ -10,6 +11,7 @@ use App\Models\User;
 use App\Services\CampaignAudience;
 use App\Services\CampaignMessage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
@@ -205,6 +207,81 @@ class TesterRecruitmentTest extends TestCase
 
         EngagementSetting::current()->update(['tester_access' => 'email_list']);
         $this->assertStringContainsString('remove {{tester_group_url}}', implode(' ', CampaignMessage::problems($new)));
+    }
+
+    /** Runs the scheduled sender a few times; returns who was emailed. */
+    private function emailed(): array
+    {
+        Mail::fake();
+        foreach (range(1, 3) as $ignored) {
+            $this->artisan('campaigns:send')->assertSuccessful();
+            $this->travel(1)->minutes();
+        }
+
+        return Mail::sent(CampaignMail::class)->map(fn ($mail) => $mail->to[0]['address'])->sort()->values()->all();
+    }
+
+    public function test_with_an_email_list_the_steps_are_sent_once_after_the_admin_lists_someone(): void
+    {
+        $listed = $this->tester('a@example.com', ['exported_at' => now()], ['email' => 'ann@example.com']);
+        $this->tester('b@example.com', [], ['email' => 'ben@example.com']);
+        $this->tester('c@example.com', ['added_to_play_at' => now(), 'self_reported_joined_at' => now()]);
+        $this->tester('d@example.com', ['added_to_play_at' => now(), 'withdrawn_at' => now()]);
+        $this->actingAs($this->admin());
+        $this->assertSame([], $this->emailed());
+
+        $this->post(route('admin.testers.mark-listed'), ['ids' => [$listed->id]])->assertSessionHas('success');
+        // Nothing half-finished goes out while the link is missing, and the admin is told.
+        $this->assertSame([], $this->emailed());
+        $this->get(route('admin.testers.index'))->assertSee('Add the closed test link')->assertSee('1 person agreed and is waiting for you')->assertSee('Not emailed');
+
+        EngagementSetting::current()->update(['support_email' => 'help@example.com', 'test_opt_in_url' => 'https://play.google.com/apps/testing/com.example']);
+        $this->assertSame(['ann@example.com'], $this->emailed());
+        $this->assertSame([], $this->emailed());
+        $this->get(route('admin.testers.index'))->assertDontSee('Joining steps are not being emailed')->assertSee('Emailed '.now()->format('j M Y'));
+        $this->get(route('admin.campaigns.index'))->assertOk();
+        $this->get(route('admin.campaigns.show', EmailCampaign::sole()))->assertOk();
+    }
+
+    public function test_with_a_google_group_the_steps_are_emailed_after_agreeing_and_pausing_stops_them(): void
+    {
+        $this->useGroup();
+        $agree = function (string $email): User {
+            $user = User::factory()->create(['email' => $email]);
+            $this->actingAs($user)->post('/app-testing', ['action' => 'confirm', 'google_email' => $email, 'consent' => '1'])
+                ->assertSessionHas('status', fn (string $text) => str_contains($text, 'steps below'));
+
+            return $user;
+        };
+
+        $agree('ann@example.com');
+        $this->assertSame(['ann@example.com'], $this->emailed());
+        $agree('ben@example.com');
+        $this->assertSame(['ben@example.com'], $this->emailed());
+        $this->assertSame(2, EmailCampaign::sole()->recipients()->count());
+
+        EmailCampaign::sole()->update(['status' => EmailCampaign::PAUSED]);
+        $agree('cat@example.com');
+        $this->assertSame([], $this->emailed());
+        EmailCampaign::sole()->update(['status' => EmailCampaign::SENT]);
+        $this->assertSame(['cat@example.com'], $this->emailed());
+    }
+
+    public function test_switching_to_a_group_sends_the_group_steps_to_people_who_had_the_old_ones(): void
+    {
+        $this->useGroup();
+        EngagementSetting::current()->update(['tester_access' => 'email_list']);
+        $this->tester('a@example.com', ['added_to_play_at' => now()], ['email' => 'ann@example.com']);
+        $this->assertSame(['ann@example.com'], $this->emailed());
+
+        EngagementSetting::current()->update(['tester_access' => 'google_group']);
+        $this->assertSame(['ann@example.com'], $this->emailed());
+        $this->assertStringContainsString('tester_group_url', EmailCampaign::latest('id')->first()->body);
+        $this->assertSame([], $this->emailed());
+
+        EngagementSetting::current()->update(['release_status' => 'production']);
+        $this->tester('b@example.com', [], ['email' => 'ben@example.com']);
+        $this->assertSame([], $this->emailed());
     }
 
     public function test_live_status_needs_a_store_link_and_totals_can_be_recorded(): void
