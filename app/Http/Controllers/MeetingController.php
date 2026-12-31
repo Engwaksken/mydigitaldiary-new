@@ -27,11 +27,11 @@ class MeetingController extends CrudController
         ['tab' => 'Details', 'name' => 'start_at', 'label' => 'Start Date & Time', 'type' => 'datetime-native', 'required' => true],
         ['tab' => 'Details', 'name' => 'end_at', 'label' => 'End Date & Time', 'type' => 'datetime-native'],
 
-        ['tab' => 'Details', 'name' => 'location', 'label' => 'Location / Video Link', 'type' => 'text', 'placeholder' => 'e.g. Conference Room B, or a Zoom/Meet link'],
+        ['tab' => 'Details', 'name' => 'location', 'label' => 'Location / Video Link', 'type' => 'text', 'placeholder' => 'e.g. Room B, or paste a Google Meet or Zoom link'],
         ['tab' => 'Details', 'name' => 'attendees', 'label' => 'Attendees', 'type' => 'text', 'placeholder' => 'name@example.com, colleague@example.com'],
         ['tab' => 'Details', 'name' => 'video_call', 'label' => 'Video call', 'type' => 'select', 'options' => [
-            '1' => 'Create a video link',
             '0' => 'No video link',
+            '1' => 'Create a video link',
         ]],
 
         ['tab' => 'Details', 'name' => 'status', 'label' => 'Status', 'type' => 'select', 'required' => true, 'options' => [
@@ -256,7 +256,7 @@ class MeetingController extends CrudController
     {
         $data = $this->normaliseMeetingForm($request);
         $data['user_id'] = $request->user()->id;
-        $data['video_room'] = (new Meeting)->roomFor($request->boolean('video_call', blank($data['location'])), $data['location']);
+        $data['video_room'] = (new Meeting)->roomFor($request->boolean('video_call'), $data['location']);
         if (empty($data['recurrence_frequency'])) {
             $data['recurrence_days_of_week'] = null;
             $data['recurrence_ends_at'] = null;
@@ -747,7 +747,7 @@ class MeetingController extends CrudController
                 'attendees' => $data['attendees'] ?? null,
                 'status' => $data['status'],
                 'notes' => $data['notes'] ?? null,
-                'video_room' => (new Meeting)->roomFor($request->boolean('video_call', blank($data['location'] ?? null)), $data['location'] ?? null),
+                'video_room' => (new Meeting)->roomFor($request->boolean('video_call'), $data['location'] ?? null),
             ]);
 
             if ($request->boolean('set_reminder')) {

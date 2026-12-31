@@ -130,7 +130,7 @@ class MeetingController extends ApiCrudController
         $data = $request->validate($this->rules());
         $data['user_id'] = $request->user()->id;
         $location = $data['location'] ?? null;
-        $data['video_room'] = (new Meeting)->roomFor((bool) ($data['video_call'] ?? blank($location)), $location);
+        $data['video_room'] = (new Meeting)->roomFor((bool) ($data['video_call'] ?? false), $location);
         unset($data['video_call']);
         if (empty($data['recurrence_frequency'])) {
             $data['recurrence_days_of_week'] = null;

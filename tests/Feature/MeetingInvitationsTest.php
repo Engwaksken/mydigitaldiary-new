@@ -203,12 +203,13 @@ class MeetingInvitationsTest extends TestCase
         Sanctum::actingAs($this->owner);
         $data = ['title' => 'From phone', 'start_at' => '2027-02-10T09:00:00', 'attendees' => 'ann@example.com', 'status' => 'scheduled'];
 
-        // Build 6 sends no video_call: a meeting without a place still gets a room.
-        $created = $this->postJson('/api/meetings', $data)->assertCreated()->assertJsonPath('video_call', true)->assertJsonPath('invitations.sent', 1);
+        // Off unless chosen; build 6 of the app does not send the setting at all.
+        $this->postJson('/api/meetings', ['title' => 'No video', 'attendees' => null] + $data)->assertCreated()->assertJsonPath('video_call', false);
+        $created = $this->postJson('/api/meetings', ['video_call' => true] + $data)->assertCreated()->assertJsonPath('video_call', true)->assertJsonPath('invitations.sent', 1);
         $meeting = Meeting::findOrFail($created->json('id'));
         $this->assertSame($meeting->inviteUrl(), $created->json('invite_url'));
         $this->assertSame(['invite ann@example.com'], $this->mailed());
-        $this->getJson('/api/meetings')->assertOk()->assertJsonPath('data.0.invite_url', $meeting->inviteUrl())->assertJsonMissingPath('data.0.join_token');
+        $this->getJson('/api/meetings')->assertOk()->assertJsonFragment(['invite_url' => $meeting->inviteUrl()])->assertJsonMissingPath('data.0.join_token');
 
         $room = $meeting->video_room;
         $this->putJson("/api/meetings/{$meeting->id}", ['start_at' => '2027-02-10T11:00:00'] + $data)->assertOk()->assertJsonPath('video_call', true);
@@ -268,6 +269,11 @@ class MeetingInvitationsTest extends TestCase
         $room = $this->create(['title' => 'With room']);
         $room = Meeting::where('title', 'With room')->sole();
         $this->get(route('meetings.join', $room))->assertOk()->assertSee('Start video call')->assertSee($room->inviteUrl())->assertSee('Copy link');
-        $this->get(route('meetings.index'))->assertOk()->assertSee('Create a video link')->assertSee('Join meeting');
+        $this->get(route('meetings.index'))->assertOk()->assertSee('Create a video link')->assertSee('Join meeting')->assertSee('paste a Google Meet or Zoom link');
+
+        // Off by default, and choosing nothing makes no room.
+        $this->assertSame('0', (new Meeting)->video_call);
+        $this->create(['title' => 'Unset', 'video_call' => null]);
+        $this->assertNull(Meeting::where('title', 'Unset')->sole()->video_room);
     }
 }

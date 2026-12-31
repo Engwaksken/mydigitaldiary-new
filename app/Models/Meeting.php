@@ -234,10 +234,10 @@ class Meeting extends Model
             : null;
     }
 
-    /** A new meeting starts with a video link; a saved one shows its own setting. */
+    /** Off for a new meeting, as free video calls are limited; a saved one shows its own setting. */
     public function getVideoCallAttribute(): string
     {
-        return ! $this->exists || $this->video_room ? '1' : '0';
+        return $this->video_room ? '1' : '0';
     }
 
     /** The room to store: kept if there is one, and never alongside the host's own video link. */
