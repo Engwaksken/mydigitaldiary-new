@@ -135,7 +135,7 @@ class MeetingInvitations
     /** A sentence to show the organiser, or an empty string. */
     public static function summary(array $result): string
     {
-        $text = $result['sent'] ? ' '.$result['sent'].' '.str('attendee')->plural($result['sent']).' emailed.' : '';
+        $text = $result['sent'] ? ' Emailing '.$result['sent'].' '.str('attendee')->plural($result['sent']).' now; allow a minute or two.' : '';
 
         return $text.($result['failed'] ? ' Could not email: '.implode(', ', array_unique($result['failed'])).'.' : '');
     }

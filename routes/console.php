@@ -412,3 +412,17 @@ Schedule::command('savings:send-reminders --limit=200')
 Schedule::command('ai:evaluate-guardrails')
     ->weeklyOn(1, '06:30')
     ->withoutOverlapping(10);
+
+/*
+|--------------------------------------------------------------------------
+| Meeting Invitations
+|--------------------------------------------------------------------------
+|
+| Shared hosting has no permanent queue worker, so invitations have their own
+| queue and are sent from here. Other queued work is deliberately not touched.
+| Last in this file, so a long guest list does not hold up the tasks above.
+|
+*/
+Schedule::command('queue:work --queue='.\App\Mail\MeetingInvitationMail::QUEUE.' --stop-when-empty --max-time=50 --tries=3')
+    ->everyMinute()
+    ->withoutOverlapping(5);

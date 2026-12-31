@@ -137,7 +137,7 @@ class MeetingInvitationsTest extends TestCase
         $past = $this->create(['title' => 'Old', 'start_at' => '2027-02-01T09:00', 'end_at' => '2027-02-01T10:00']);
         $this->assertSame(['invite ann@example.com', 'invite ben@example.com'], $this->mailed());
 
-        $this->delete(route('meetings.bulk-destroy'), ['ids' => Meeting::pluck('id')->all()])->assertSessionHas('success', '2 Meetings deleted. 2 attendees emailed.');
+        $this->delete(route('meetings.bulk-destroy'), ['ids' => Meeting::pluck('id')->all()])->assertSessionHas('success', '2 Meetings deleted. Emailing 2 attendees now; allow a minute or two.');
         $mail = Mail::queued(MeetingInvitationMail::class)->first();
         $this->assertStringContainsString('METHOD:CANCEL', $mail->calendar);
         $this->assertStringContainsString('UID:'.$meeting->calendar_uid, $this->unfold($mail->calendar));
@@ -293,6 +293,26 @@ class MeetingInvitationsTest extends TestCase
                 ->assertSee('data-mode="'.$mode.'"', false)->assertDontSee('What kind of meeting is this?');
         }
         $this->get(route('meetings.join', $inPerson))->assertOk()->assertSee('Record this meeting')->assertDontSee('id="record-with-call"', false);
+    }
+
+    public function test_the_scheduler_sends_waiting_invitations_and_leaves_other_jobs(): void
+    {
+        Mail::swap(new \Illuminate\Mail\MailManager($this->app));
+        config(['queue.default' => 'database', 'mail.default' => 'array']);
+        \Illuminate\Support\Facades\DB::table('jobs')->insert(['queue' => 'default', 'payload' => '{}', 'attempts' => 0, 'available_at' => 0, 'created_at' => 0]);
+        $this->create();
+        $waiting = fn (string $queue) => \Illuminate\Support\Facades\DB::table('jobs')->where('queue', $queue)->count();
+        $sent = fn () => Mail::mailer('array')->getSymfonyTransport()->messages();
+        $invited = Meeting::sole()->attendeeEmails();
+        $this->assertSame($invited->count(), $waiting(MeetingInvitationMail::QUEUE));
+        $this->assertCount(0, $sent());
+
+        $command = collect(app(\Illuminate\Console\Scheduling\Schedule::class)->events())->pluck('command')->sole(fn ($line) => str_contains((string) $line, 'queue:work'));
+        \Illuminate\Support\Facades\Artisan::call(substr($command, strpos($command, 'queue:work')));
+
+        $this->assertSame([0, 1], [$waiting(MeetingInvitationMail::QUEUE), $waiting('default')]);
+        $this->assertEqualsCanonicalizing($invited->all(), $sent()->map(fn ($mail) => $mail->getEnvelope()->getRecipients()[0]->getAddress())->all());
+        $this->assertStringContainsString('meeting.ics', $sent()->first()->toString());
     }
 
     private function meetingNamed(string $title, array $extra): Meeting

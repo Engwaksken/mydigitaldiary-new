@@ -23,6 +23,13 @@ class MeetingInvitationMail extends Mailable implements ShouldQueue
     public const UPDATE = 'update';
     public const CANCEL = 'cancel';
 
+    /** Has its own scheduled worker in routes/console.php, so no other worker is needed. */
+    public const QUEUE = 'meeting-invitations';
+
+    public int $tries = 3;
+
+    public int $backoff = 60;
+
     /** @var array<string, mixed> */
     public array $details;
 
@@ -31,6 +38,7 @@ class MeetingInvitationMail extends Mailable implements ShouldQueue
     /** @param Meeting|Collection<int, Meeting> $meetings several only for cancelled dates of one series */
     public function __construct(Meeting|Collection $meetings, ?string $organizerName = null, public string $kind = self::INVITE, bool $series = false, ?string $attendee = null)
     {
+        $this->onQueue(self::QUEUE);
         $meetings = $meetings instanceof Meeting ? collect([$meetings]) : $meetings;
         /** @var Meeting $meeting */
         $meeting = $meetings->first();
