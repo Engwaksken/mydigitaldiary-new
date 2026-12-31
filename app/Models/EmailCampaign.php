@@ -15,7 +15,7 @@ class EmailCampaign extends Model
     /** Types a person should get once, unless the admin chooses to include past recipients. */
     public const ONCE_ONLY = [self::RECRUITMENT, self::TEST_INVITE, self::PUBLIC_LAUNCH];
 
-    /** Types only for confirmed testers whose email is on the Play Console list. */
+    /** Types only for confirmed testers who can already open the test. */
     public const TESTERS_ONLY = [self::TEST_INVITE, self::REMINDER];
 
     public const DRAFT = 'draft';
@@ -46,6 +46,14 @@ class EmailCampaign extends Model
     public static function types(): array
     {
         return (array) config('campaigns.types', []);
+    }
+
+    /** Starting text for new campaigns, worded for how testers currently get access. */
+    public static function templates(): array
+    {
+        return EngagementSetting::current()->usesGoogleGroup()
+            ? array_replace_recursive(self::types(), (array) config('campaigns.google_group_types', []))
+            : self::types();
     }
 
     public function recipients()

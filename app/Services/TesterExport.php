@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\EmailCampaign;
 use App\Models\EmailCampaignRecipient;
+use App\Models\EngagementSetting;
 use App\Models\Feedback;
 use App\Models\TesterProfile;
 use Illuminate\Support\Collection;
@@ -80,6 +81,7 @@ class TesterExport
 
     public function internalCsv(Collection $testers): string
     {
+        $labels = TesterProfile::labels(EngagementSetting::current()->usesGoogleGroup());
         $userIds = $testers->pluck('user_id');
         $feedback = Feedback::query()->whereIn('user_id', $userIds)->groupBy('user_id')
             ->selectRaw('user_id, COUNT(*) AS total')->pluck('total', 'user_id');
@@ -97,7 +99,7 @@ class TesterExport
                 (string) $tester->user?->email,
                 $tester->google_email,
                 $tester->consent_at->format('Y-m-d H:i'),
-                $tester->statusLabel(),
+                $tester->statusLabel($labels),
                 $invited->has($tester->user_id) ? 'Yes' : 'No',
                 (string) ($feedback[$tester->user_id] ?? 0),
             ]));

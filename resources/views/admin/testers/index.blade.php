@@ -11,9 +11,19 @@
         </div>
         <div class="flex flex-wrap gap-2">
             <a href="{{ route('admin.testers.settings') }}" class="apple-btn"><i class="fa-solid fa-gear" aria-hidden="true"></i> Testing settings</a>
-            <a href="{{ route('admin.testers.export') }}" class="apple-btn apple-btn-primary"><i class="fa-solid fa-file-export" aria-hidden="true"></i> Export all</a>
+            <a href="{{ route('admin.testers.export') }}" class="apple-btn {{ $groupUrl ? '' : 'apple-btn-primary' }}"><i class="fa-solid fa-file-export" aria-hidden="true"></i> Export all</a>
         </div>
     </div>
+
+    @if ($groupUrl)
+        <div class="apple-surface p-4 flex flex-wrap items-center justify-between gap-3">
+            <p class="text-sm text-slate-700"><strong>Testers join through your Google Group.</strong> There is no CSV to upload. The group's member list shows who has joined it.</p>
+            <div class="flex flex-wrap gap-2">
+                <a href="{{ $groupUrl }}" target="_blank" rel="noopener" class="apple-btn">Open the group</a>
+                <a href="{{ route('admin.campaigns.create', ['type' => 'test_invite']) }}" class="apple-btn apple-btn-primary">Email the joining steps</a>
+            </div>
+        </div>
+    @endif
 
     <div class="grid grid-cols-2 lg:grid-cols-6 gap-3">
         @foreach ($stats as $label => $value)
@@ -28,7 +38,7 @@
         <input type="search" name="q" value="{{ $search }}" placeholder="Search name or email" aria-label="Search" class="pm-input text-sm">
         <select name="status" class="pm-input text-sm" aria-label="Status">
             <option value="">Choose a status (optional)</option>
-            @foreach (\App\Models\TesterProfile::STATUSES as $key => $label)
+            @foreach ($labels as $key => $label)
                 <option value="{{ $key }}" @selected($status === $key)>{{ $label }}</option>
             @endforeach
         </select>
@@ -37,7 +47,9 @@
     <form method="GET" action="{{ route('admin.testers.export') }}" class="apple-surface p-0 overflow-hidden" data-no-auto-filter>
         <div class="flex flex-wrap items-center gap-2 p-4 border-b border-slate-100">
             <button type="submit" class="apple-btn" data-needs-ticks disabled>Export ticked</button>
-            <button type="submit" class="apple-btn" data-needs-ticks disabled form="tester-listed-form">Mark ticked as on Play list</button>
+            @unless ($groupUrl)
+                <button type="submit" class="apple-btn" data-needs-ticks disabled form="tester-listed-form">Mark ticked as on Play list</button>
+            @endunless
         </div>
         <div class="overflow-x-auto pm-admin-table-scroll">
             <table class="apple-table min-w-full pm-admin-horizontal-table">
@@ -57,7 +69,7 @@
                             </td>
                             <td>{{ $tester->google_email }}</td>
                             <td class="whitespace-nowrap">{{ $tester->consent_at->format('j M Y') }}</td>
-                            <td class="whitespace-nowrap">{{ $tester->statusLabel() }}</td>
+                            <td class="whitespace-nowrap">{{ $tester->statusLabel($labels) }}</td>
                         </tr>
                     @empty
                         <tr><td colspan="5" class="py-12 text-center text-slate-500">

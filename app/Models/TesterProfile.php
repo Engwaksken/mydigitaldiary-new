@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 class TesterProfile extends Model
 {
     /** Change this when the consent wording on the interest page changes. */
-    public const CONSENT_VERSION = '2026-12-31';
+    public const CONSENT_VERSION = '2026-12-31.2';
 
     public const STATUSES = [
         'confirmed' => 'Confirmed, not exported',
@@ -53,9 +53,20 @@ class TesterProfile extends Model
         };
     }
 
-    public function statusLabel(): string
+    /** @param array<string, string> $labels */
+    public function statusLabel(array $labels = self::STATUSES): string
     {
-        return self::STATUSES[$this->status()];
+        return $labels[$this->status()];
+    }
+
+    /** With a Google Group nobody waits to be exported or listed. */
+    public static function labels(bool $usesGroup): array
+    {
+        return $usesGroup ? [
+            'confirmed' => 'Can join through the group',
+            'exported' => 'Can join through the group (exported)',
+            'listed' => 'Can join through the group (on old list)',
+        ] + self::STATUSES : self::STATUSES;
     }
 
     public function scopeWithStatus(Builder $query, string $status): Builder

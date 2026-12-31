@@ -31,7 +31,7 @@ class AdminEmailCampaignController extends Controller
     public function index(): View
     {
         return view('admin.campaigns.index', [
-            'types' => EmailCampaign::types(),
+            'types' => EmailCampaign::templates(),
             'campaigns' => EmailCampaign::query()->with('creator')
                 ->withCount(['recipients', 'recipients as sent_count' => fn ($query) => $query->where('status', EmailCampaignRecipient::SENT)])
                 ->latest('id')->paginate(20),
@@ -40,7 +40,7 @@ class AdminEmailCampaignController extends Controller
 
     public function create(Request $request): View|RedirectResponse
     {
-        $types = EmailCampaign::types();
+        $types = EmailCampaign::templates();
         $token = (string) $request->old('selection', $request->query('selection', ''));
         $selection = $token !== '' ? AdminUserSelection::get($token) : null;
 

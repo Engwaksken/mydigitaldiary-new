@@ -7,6 +7,7 @@
     $tab = $errors->hasAny(['emails_per_minute', 'emails_per_day', 'support_email', 'sender_name']) ? 1 : 0;
     $fields = [
         0 => [
+            ['google_group_url', 'Google Group link', 'url', 'https://groups.google.com/g/your-group (only for Google Group access)'],
             ['test_opt_in_url', 'Closed test link', 'url', 'Copy "Join on the web" from Play Console > Closed testing > Testers'],
             ['public_store_url', 'Public store link', 'url', 'https://play.google.com/store/apps/details?id=...'],
         ],
@@ -43,6 +44,13 @@
                             <option value="production" @selected(old('release_status', $settings->release_status) === 'production')>Live on Google Play for everyone</option>
                         </select>
                     </div>
+                    <div>
+                        <label for="tester_access" class="block text-sm font-medium text-slate-700 mb-1">How testers get access</label>
+                        <select id="tester_access" name="tester_access" class="pm-input">
+                            <option value="email_list" @selected(old('tester_access', $settings->tester_access) === 'email_list')>Email list (upload a CSV to Play Console)</option>
+                            <option value="google_group" @selected(old('tester_access', $settings->tester_access) === 'google_group')>Google Group (testers join it themselves)</option>
+                        </select>
+                    </div>
                 @endif
                 @foreach ($group as [$name, $label, $inputType, $placeholder])
                     <div>
@@ -57,6 +65,18 @@
         <button type="submit" class="apple-btn apple-btn-primary">Save settings</button>
     </form>
     @include('partials.form-tabs')
+
+    <details class="apple-surface p-5">
+        <summary class="cursor-pointer text-sm font-bold text-slate-900">Setting up a Google Group</summary>
+        <ol class="mt-3 list-decimal pl-5 space-y-1 text-sm text-slate-700">
+            <li>Create a group at <a href="https://groups.google.com" target="_blank" rel="noopener" class="apple-link">groups.google.com</a>.</li>
+            <li>In its settings, let anyone on the web join (<em>Who can join group</em>).</li>
+            <li>To keep testers' details private, allow only owners or managers for <em>Who can view members</em>, <em>Who can view conversations</em> and <em>Who can post</em>.</li>
+            <li>In Play Console, open Closed testing &gt; Manage track &gt; Testers, choose <em>Google Groups</em>, enter the group's email address and save.</li>
+            <li>Come back here, choose Google Group, paste the group's link and save.</li>
+        </ol>
+        <p class="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"><strong>Already have testers on an email list?</strong> Play Console asks you to choose email lists or Google Groups, so people on your list may lose access until they join the group. Ask them to join before you switch in Play Console.</p>
+    </details>
 
     <div class="apple-surface p-5">
         <h2 class="text-sm font-bold text-slate-900">Addresses campaigns must not email</h2>

@@ -5,7 +5,7 @@
 @section('content')
 @php
     $onceOnly = in_array($campaign->type, \App\Models\EmailCampaign::ONCE_ONLY, true);
-    $everyone = in_array($campaign->type, \App\Models\EmailCampaign::TESTERS_ONLY, true) ? 'Testers on your Play Console list' : 'Everyone who can be emailed';
+    $everyone = in_array($campaign->type, \App\Models\EmailCampaign::TESTERS_ONLY, true) ? (\App\Models\EngagementSetting::current()->usesGoogleGroup() ? 'Everyone who agreed to test' : 'Testers on your Play Console list') : 'Everyone who can be emailed';
 @endphp
 <div class="apple-page space-y-5 max-w-3xl">
     <div>

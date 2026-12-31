@@ -1,6 +1,8 @@
 <x-guest-layout>
     @php
         $active = $tester && $tester->withdrawn_at === null;
+        $joined = $active && $tester->self_reported_joined_at;
+        $hasAccess = $joined || ($active && ($groupUrl || $tester->added_to_play_at));
         $button = 'btn-primary text-white px-5 py-2.5 rounded-xl text-sm font-semibold';
     @endphp
 
@@ -13,21 +15,29 @@
     @if ($active)
         <p class="text-sm text-slate-600 mb-4">
             You agreed to test with <strong class="break-all">{{ $tester->google_email }}</strong>.
-            @if ($tester->self_reported_joined_at)
+            @if ($joined)
                 Thank you for joining. Please stay in the test for at least 14 days in a row and tell us what you think.
-            @elseif ($tester->added_to_play_at)
+            @elseif ($groupUrl)
+                Use that Google account for both steps. Google Play only lets you in after you have joined the group.
+            @elseif ($hasAccess)
                 Your access is ready. Open the test with that Google account, choose to join, then install the app.
             @else
                 We will email you the joining steps once your access is ready.
             @endif
         </p>
 
-        @if ($tester->added_to_play_at)
+        @if ($hasAccess)
             <div class="mb-4">
-                @if ($tester->self_reported_joined_at)
+                @if ($joined)
                     <a href="{{ route('feedback.index') }}" class="{{ $button }}" style="display:inline-block">Send feedback</a>
+                    @if ($groupUrl)
+                        <p class="text-sm text-slate-600" style="margin-top:1rem">Please stay in our <a href="{{ $groupUrl }}" class="font-semibold text-[var(--brand-1)] underline">testers group</a> too, or you may lose access.</p>
+                    @endif
                 @elseif ($optInUrl)
-                    <p style="margin-bottom:1rem"><a href="{{ $optInUrl }}" class="{{ $button }}" style="display:inline-block">Open the test on Google Play</a></p>
+                    @if ($groupUrl)
+                        <p style="margin-bottom:1rem"><a href="{{ $groupUrl }}" target="_blank" rel="noopener" class="{{ $button }}" style="display:inline-block">1. Join the testers group</a></p>
+                    @endif
+                    <p style="margin-bottom:1rem"><a href="{{ $optInUrl }}" @if ($groupUrl) target="_blank" rel="noopener" @endif class="{{ $button }}" style="display:inline-block">{{ $groupUrl ? '2. ' : '' }}Open the test on Google Play</a></p>
                     <form method="POST" action="{{ $actionUrl }}">
                         @csrf
                         <input type="hidden" name="action" value="joined">
@@ -38,7 +48,7 @@
         @endif
     @else
         <p class="text-sm text-slate-600 mb-4">
-            Hi {{ \App\Services\AppreciationMessageService::firstName($user) }}, tell us the Google account you use on your Android phone and we will give it access to the closed test on Google Play. Taking part is voluntary and you can leave at any time.
+            Hi {{ \App\Services\AppreciationMessageService::firstName($user) }}, tell us the Google account you use on your Android phone {{ $groupUrl ? 'and we will show you how to join the closed test on Google Play.' : 'and we will give it access to the closed test on Google Play.' }} Taking part is voluntary and you can leave at any time.
         </p>
     @endif
 
@@ -54,7 +64,7 @@
 
             <label class="text-sm text-slate-600" style="display:flex;gap:.6rem;align-items:flex-start;margin:1rem 0">
                 <input type="checkbox" name="consent" value="1" required style="margin-top:.2rem">
-                <span>I want to join the closed test. You may add this email to the tester list on Google Play and email me about the test.</span>
+                <span>I want to join the closed test. You may use this email to give me access on Google Play, and email me about the test.</span>
             </label>
             <x-input-error :messages="$errors->get('consent')" class="mt-4" />
 

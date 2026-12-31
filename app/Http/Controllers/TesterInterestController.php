@@ -20,11 +20,13 @@ class TesterInterestController extends Controller
     public function show(Request $request, ?User $user = null): View
     {
         $user = $this->person($request, $user);
+        $settings = EngagementSetting::current();
 
         return view('app-testing.show', [
             'user' => $user,
             'tester' => TesterProfile::query()->where('user_id', $user->id)->first(),
-            'optInUrl' => EngagementSetting::current()->test_opt_in_url,
+            'optInUrl' => $settings->test_opt_in_url,
+            'groupUrl' => $settings->usesGoogleGroup() ? $settings->google_group_url : null,
             'actionUrl' => $request->fullUrl(),
         ]);
     }
@@ -63,10 +65,12 @@ class TesterInterestController extends Controller
         if ($action === 'withdraw') {
             $tester->update(['withdrawn_at' => now()]);
 
-            return redirect()->to($request->fullUrl())->with('status', 'You have left the testing programme.');
+            return redirect()->to($request->fullUrl())->with('status', 'You have left the testing programme.'
+                .(EngagementSetting::current()->usesGoogleGroup() ? ' Please also leave our testers group in Google Groups.' : ''));
         }
 
-        if ($tester->added_to_play_at !== null && $tester->withdrawn_at === null) {
+        $hasAccess = $tester->added_to_play_at !== null || EngagementSetting::current()->usesGoogleGroup();
+        if ($hasAccess && $tester->withdrawn_at === null) {
             $tester->update(['self_reported_joined_at' => $tester->self_reported_joined_at ?? now()]);
         }
 

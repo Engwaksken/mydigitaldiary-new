@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\EmailCampaign;
 use App\Models\EmailCampaignRecipient;
 use App\Models\EmailSuppression;
+use App\Models\EngagementSetting;
 use App\Models\TesterProfile;
 use App\Models\User;
 use App\Models\UserActivityDay;
@@ -70,7 +71,7 @@ class CampaignAudience
         return $this->reason($user, $campaign, $this->context($campaign, $user));
     }
 
-    /** @return array{suppressed: array<string, mixed>, testers: \Illuminate\Support\Collection, received: array<int, mixed>} */
+    /** @return array{suppressed: array<string, mixed>, testers: \Illuminate\Support\Collection, received: array<int, mixed>, uses_group: bool} */
     private function context(EmailCampaign $campaign, ?User $only = null): array
     {
         return [
@@ -88,6 +89,7 @@ class CampaignAudience
                     ->whereHas('campaign', fn ($query) => $query->where('type', $campaign->type))
                     ->pluck('user_id', 'user_id')->all()
                 : [],
+            'uses_group' => EngagementSetting::current()->usesGoogleGroup(),
         ];
     }
 
@@ -105,7 +107,7 @@ class CampaignAudience
             ! $this->preferences->wantsEmail($user) => 'Unsubscribed',
             in_array($campaign->type, EmailCampaign::TESTERS_ONLY, true) && $tester === null => 'Has not agreed to test',
             in_array($campaign->type, EmailCampaign::TESTERS_ONLY, true) && $tester->withdrawn_at !== null => 'Withdrew from testing',
-            in_array($campaign->type, EmailCampaign::TESTERS_ONLY, true) && $tester->added_to_play_at === null => 'Not on the Play Console list yet',
+            in_array($campaign->type, EmailCampaign::TESTERS_ONLY, true) && ! $context['uses_group'] && $tester->added_to_play_at === null => 'Not on the Play Console list yet',
             $campaign->type === EmailCampaign::RECRUITMENT && $tester?->withdrawn_at !== null => 'Withdrew from testing',
             $campaign->type === EmailCampaign::RECRUITMENT && $tester !== null => 'Already agreed to test',
             isset($context['received'][$user->id]) => 'Already sent this type of email',

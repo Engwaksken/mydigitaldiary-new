@@ -2,9 +2,13 @@
 
 namespace Tests\Feature\Campaigns;
 
+use App\Models\EmailCampaign;
 use App\Models\EngagementAudit;
+use App\Models\EngagementSetting;
 use App\Models\TesterProfile;
 use App\Models\User;
+use App\Services\CampaignAudience;
+use App\Services\CampaignMessage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
@@ -130,10 +134,83 @@ class TesterRecruitmentTest extends TestCase
         }
     }
 
+    private function useGroup(): void
+    {
+        EngagementSetting::current()->update([
+            'tester_access' => 'google_group', 'google_group_url' => 'https://groups.google.com/g/diary-testers',
+            'test_opt_in_url' => 'https://play.google.com/apps/testing/com.example', 'support_email' => 'help@example.com',
+        ]);
+    }
+
+    public function test_google_group_settings_need_a_real_group_link_and_the_test_link(): void
+    {
+        $this->actingAs($this->admin());
+        $save = fn (array $data) => $this->put(route('admin.testers.settings.update'), $data + [
+            'emails_per_minute' => 10, 'emails_per_day' => 200, 'release_status' => 'closed_testing', 'tester_access' => 'google_group',
+        ]);
+
+        $save([])->assertSessionHasErrors(['google_group_url', 'test_opt_in_url']);
+        foreach (['https://evil.test/g/x', 'https://groups.google.com/my-groups', 'https://groups.google.com.evil.test/g/x'] as $bad) {
+            $save(['google_group_url' => $bad])->assertSessionHasErrors('google_group_url');
+        }
+        foreach (['https://groups.google.com/a/example.org/g/testers', 'https://groups.google.com/u/1/g/testers', 'https://groups.google.com/g/diary-testers'] as $good) {
+            $save(['google_group_url' => $good, 'test_opt_in_url' => 'https://play.google.com/apps/testing/com.example'])->assertSessionHasNoErrors();
+        }
+        $this->assertTrue(EngagementSetting::current()->usesGoogleGroup());
+        $save(['tester_access' => 'email_list'])->assertSessionHasNoErrors();
+        $this->assertFalse(EngagementSetting::current()->usesGoogleGroup());
+    }
+
+    public function test_with_a_google_group_testers_get_the_joining_steps_straight_away(): void
+    {
+        $tester = $this->tester('phone@example.com');
+        $this->actingAs($tester->user);
+
+        $this->get('/app-testing')->assertDontSee('groups.google.com')->assertSee('We will email you the joining steps');
+        $this->post('/app-testing', ['action' => 'joined']);
+        $this->assertNull($tester->refresh()->self_reported_joined_at);
+
+        $this->useGroup();
+        $this->get('/app-testing')->assertSeeInOrder(['https://groups.google.com/g/diary-testers', 'https://play.google.com/apps/testing/com.example', 'I have joined the test']);
+        $this->post('/app-testing', ['action' => 'joined']);
+        $this->assertNotNull($tester->refresh()->self_reported_joined_at);
+        $this->get('/app-testing')->assertSee('Send feedback')->assertSee('testers group');
+
+        $this->post('/app-testing', ['action' => 'withdraw'])->assertSessionHas('status', fn (string $text) => str_contains($text, 'also leave our testers group'));
+    }
+
+    public function test_google_group_campaigns_reach_everyone_who_agreed_and_include_the_group_link(): void
+    {
+        $tester = $this->tester('phone@example.com');
+        $this->tester('gone@example.com', ['withdrawn_at' => now()]);
+        $make = fn (string $type) => new EmailCampaign(['type' => $type] + EmailCampaign::templates()[$type]);
+        $reached = fn (string $type) => array_keys(app(CampaignAudience::class)->resolve($make($type))['recipients']);
+        $this->assertSame([], $reached('test_invite'));
+        $old = $make('test_invite');
+
+        $this->useGroup();
+        foreach (['test_invite', 'reminder'] as $type) {
+            $this->assertSame([(int) $tester->user_id], $reached($type));
+            $this->assertSame([], CampaignMessage::problems($make($type)));
+            $this->assertStringContainsString('href="https://groups.google.com/g/diary-testers"', (string) CampaignMessage::html($make($type), $tester->user, '#000'));
+        }
+        $this->assertSame([], CampaignMessage::problems($make('recruitment')));
+        $this->assertStringContainsString('{{tester_group_url}}', implode(' ', CampaignMessage::problems($old)));
+        $new = $make('test_invite');
+
+        $this->actingAs($this->admin());
+        $this->get(route('admin.testers.index'))->assertOk()->assertSee('Testers join through your Google Group')->assertDontSee('Mark ticked as on Play list')->assertSee('Can join through the group');
+        $this->get(route('admin.testers.export'))->assertOk()->assertSee('you do not need to upload this file');
+        $this->get(route('admin.campaigns.create', ['type' => 'test_invite']))->assertOk()->assertSee('Everyone who agreed to test')->assertSee('tester_group_url');
+
+        EngagementSetting::current()->update(['tester_access' => 'email_list']);
+        $this->assertStringContainsString('remove {{tester_group_url}}', implode(' ', CampaignMessage::problems($new)));
+    }
+
     public function test_live_status_needs_a_store_link_and_totals_can_be_recorded(): void
     {
         $this->actingAs($this->admin());
-        $base = ['emails_per_minute' => 10, 'emails_per_day' => 200, 'release_status' => 'production'];
+        $base = ['emails_per_minute' => 10, 'emails_per_day' => 200, 'release_status' => 'production', 'tester_access' => 'email_list'];
         $this->put(route('admin.testers.settings.update'), $base)->assertSessionHasErrors('public_store_url');
         $this->put(route('admin.testers.settings.update'), $base + ['test_opt_in_url' => 'https://evil.test/x'])->assertSessionHasErrors('test_opt_in_url');
 

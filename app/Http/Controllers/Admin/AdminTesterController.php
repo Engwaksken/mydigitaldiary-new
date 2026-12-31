@@ -36,10 +36,13 @@ class AdminTesterController extends Controller
             ->paginate(50)
             ->withQueryString();
 
+        $settings = EngagementSetting::current();
         $current = fn () => TesterProfile::query()->whereNull('withdrawn_at');
 
         return view('admin.testers.index', [
             'testers' => $testers,
+            'groupUrl' => $settings->usesGoogleGroup() ? $settings->google_group_url : null,
+            'labels' => TesterProfile::labels($settings->usesGoogleGroup()),
             'status' => $status,
             'search' => $search,
             'stats' => [
@@ -62,7 +65,7 @@ class AdminTesterController extends Controller
     {
         $ids = $this->ids($request);
 
-        return view('admin.testers.export', ['ids' => $ids, 'limit' => TesterExport::PLAY_LIST_LIMIT] + $export->resolve($ids));
+        return view('admin.testers.export', ['ids' => $ids, 'limit' => TesterExport::PLAY_LIST_LIMIT, 'usesGroup' => EngagementSetting::current()->usesGoogleGroup()] + $export->resolve($ids));
     }
 
     public function download(Request $request, TesterExport $export): Response|RedirectResponse
@@ -141,13 +144,21 @@ class AdminTesterController extends Controller
     {
         $data = $request->validate([
             'release_status' => ['required', Rule::in([EngagementSetting::CLOSED_TESTING, EngagementSetting::PRODUCTION])],
-            'test_opt_in_url' => ['nullable', 'url', 'max:255', 'starts_with:https://play.google.com/'],
+            'tester_access' => ['required', Rule::in([EngagementSetting::EMAIL_LIST, EngagementSetting::GOOGLE_GROUP])],
+            'google_group_url' => ['nullable', 'required_if:tester_access,'.EngagementSetting::GOOGLE_GROUP, 'url', 'max:255',
+                'regex:~^https://groups\.google\.com/(?:u/\d+/|a/[^/]+/)*g/[\w.+-]+~i'],
+            'test_opt_in_url' => ['nullable', 'required_if:tester_access,'.EngagementSetting::GOOGLE_GROUP, 'url', 'max:255', 'starts_with:https://play.google.com/'],
             'public_store_url' => ['nullable', 'required_if:release_status,'.EngagementSetting::PRODUCTION, 'url', 'max:255', 'starts_with:https://play.google.com/store/apps/details'],
             'support_email' => ['nullable', 'email', 'max:255'],
             'sender_name' => ['nullable', 'string', 'max:100', 'not_regex:/[\r\n<>]/'],
             'emails_per_minute' => ['required', 'integer', 'min:1', 'max:60'],
             'emails_per_day' => ['required', 'integer', 'min:1', 'max:50000'],
-        ], ['public_store_url.required_if' => 'Add the public store link before marking the app as live.']);
+        ], [
+            'public_store_url.required_if' => 'Add the public store link before marking the app as live.',
+            'google_group_url.required_if' => 'Add the link to your Google Group.',
+            'google_group_url.regex' => 'Use the group\'s own link, like https://groups.google.com/g/your-group.',
+            'test_opt_in_url.required_if' => 'Add the closed test link too. Testers open it after joining the group.',
+        ]);
 
         $settings = EngagementSetting::current();
         $settings->fill($data);
@@ -155,7 +166,7 @@ class AdminTesterController extends Controller
         $settings->save();
 
         if ($changed) {
-            EngagementAudit::log('settings.updated', ['changed' => $changed, 'release_status' => $settings->release_status]);
+            EngagementAudit::log('settings.updated', ['changed' => $changed, 'release_status' => $settings->release_status, 'tester_access' => $settings->tester_access]);
         }
 
         return back()->with('success', 'Testing settings saved.');

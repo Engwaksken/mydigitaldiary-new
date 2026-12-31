@@ -33,6 +33,7 @@ class CampaignMessage
             'support_email' => (string) $settings->support_email,
             'interest_url' => URL::temporarySignedRoute('app-testing.show', now()->addDays(self::INTEREST_LINK_DAYS), ['user' => $user->id]),
             'test_opt_in_url' => (string) $settings->test_opt_in_url,
+            'tester_group_url' => (string) $settings->google_group_url,
             'feedback_url' => route('feedback.index'),
             'public_store_url' => (string) $settings->public_store_url,
         ];
@@ -62,6 +63,16 @@ class CampaignMessage
             if (in_array($field, $used, true) && blank($settings->{$field})) {
                 $problems[] = "Add the {$label} in Testing settings.";
             }
+        }
+
+        $hasGroupLink = in_array('tester_group_url', self::used($campaign->body), true);
+        if ($settings->usesGoogleGroup()) {
+            // Google Play turns away anyone who opens the test before joining the group.
+            if (in_array('test_opt_in_url', $used, true) && ! $hasGroupLink) {
+                $problems[] = 'Testers must join your Google Group first, so add {{tester_group_url}} before the closed test link.';
+            }
+        } elseif (in_array('tester_group_url', $used, true)) {
+            $problems[] = 'Testing settings use an email list, so remove {{tester_group_url}} from the message.';
         }
 
         $mustContain = [

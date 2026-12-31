@@ -19,7 +19,9 @@
         </dl>
     </div>
 
-    @if ($missing_from_list > 0)
+    @if ($usesGroup)
+        <div class="apple-surface p-4 text-sm text-slate-700">Your testers get access through your Google Group, so you do not need to upload this file.</div>
+    @elseif ($missing_from_list > 0)
         <div role="alert" class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
             <strong>{{ $missing_from_list }} {{ str('tester')->plural($missing_from_list) }} already on your Play Console list {{ $missing_from_list === 1 ? 'is' : 'are' }} not in this file.</strong>
             Uploading a CSV replaces everything on that list, so they would lose access to the test.
