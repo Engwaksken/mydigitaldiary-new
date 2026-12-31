@@ -202,6 +202,63 @@ class ReminderActionsTest extends TestCase
         $this->assertSame('2027-02-11 08:30:00', $this->nudge('daily_plan_item', $daily->id, 0)->next_run_at->toDateTimeString());
     }
 
+    public function test_repeating_tasks_ring_the_next_day_without_opening_the_app(): void
+    {
+        $repeat = ['repeat_type' => 'daily', 'repeat_interval' => 1, 'repeat_starts_on' => '2027-02-10'];
+        $task = $this->task($repeat);
+        $night = $this->task(['title' => 'Medicine', 'start_time' => '00:15:00', 'end_time' => null, ...$repeat]);
+        $ended = $this->task(['title' => 'Ended', 'repeat_ends_on' => '2027-02-10', ...$repeat]);
+        $once = $this->task(['title' => 'Once']);
+        $set = fn (string $time) => tap($this->travelTo(Carbon::parse($time)), fn () => $this->artisan('planner:set-repeating-reminders')->assertSuccessful());
+        $next = fn (DailyPlanItem $item) => $this->nudge('daily_plan_item', $item->id, 0)->next_run_at->toDateTimeString();
+
+        // While today's are still ringing nothing moves.
+        $set('2027-02-10 08:35:00');
+        $this->assertSame('2027-02-10 08:30:00', $next($task));
+
+        // Too early for tomorrow: the missed day stays visible.
+        $this->travelTo(Carbon::parse('2027-02-10 10:00:00'));
+        $this->artisan('reminders:send');
+        $set('2027-02-10 10:35:00');
+        $this->assertSame(0, $this->activeFor('daily_plan_item', $task->id));
+
+        $set('2027-02-10 18:35:00');
+        $this->assertSame('2027-02-10 23:45:00', $next($night));
+        $this->assertSame(0, $this->activeFor('daily_plan_item', $task->id));
+
+        $set('2027-02-11 03:35:00');
+        $set('2027-02-11 04:35:00');
+        $this->assertSame('2027-02-11 08:30:00', $next($task));
+        $this->assertSame(6, $this->activeFor('daily_plan_item', $task->id));
+        $this->assertSame(0, $this->activeFor('daily_plan_item', $ended->id));
+        $this->assertSame(0, $this->activeFor('daily_plan_item', $once->id));
+
+        $before = $this->user->notifications()->count();
+        $this->travelTo(Carbon::parse('2027-02-11 08:30:05'));
+        $this->artisan('reminders:send');
+        $this->assertGreaterThan($before, $this->user->notifications()->count());
+    }
+
+    public function test_repeating_reminders_skip_finished_days_and_suspended_people(): void
+    {
+        $task = $this->task(['repeat_type' => 'daily', 'repeat_interval' => 1, 'repeat_starts_on' => '2027-02-10']);
+        Reminder::query()->update(['is_active' => false]);
+        $task->occurrences()->create(['user_id' => $this->user->id, 'occurrence_date' => '2027-02-11', 'is_completed' => true]);
+
+        $this->travelTo(Carbon::parse('2027-02-11 04:35:00'));
+        $this->artisan('planner:set-repeating-reminders');
+        $this->assertSame(0, $this->activeFor('daily_plan_item', $task->id));
+
+        $this->travelTo(Carbon::parse('2027-02-12 04:35:00'));
+        $this->user->forceFill(['suspended_at' => now()])->save();
+        $this->artisan('planner:set-repeating-reminders');
+        $this->assertSame(0, $this->activeFor('daily_plan_item', $task->id));
+
+        $this->user->forceFill(['suspended_at' => null])->save();
+        $this->artisan('planner:set-repeating-reminders');
+        $this->assertSame(6, $this->activeFor('daily_plan_item', $task->id));
+    }
+
     public function test_project_task_can_be_moved_and_done(): void
     {
         $task = ProjectTask::create([

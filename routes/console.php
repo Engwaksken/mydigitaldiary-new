@@ -24,6 +24,12 @@ Schedule::command('reminders:send')
     ->everyMinute()
     ->withoutOverlapping(2);
 
+// The next reminders of repeating planner tasks. Hourly, so that tasks just
+// after midnight get their early reminders too.
+Schedule::command('planner:set-repeating-reminders')
+    ->hourlyAt(35)
+    ->withoutOverlapping();
+
 /*
 |--------------------------------------------------------------------------
 | Health Checkup Reminders

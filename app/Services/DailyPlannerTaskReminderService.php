@@ -142,6 +142,21 @@ class DailyPlannerTaskReminderService
         return $this->sync($item, $user, $date);
     }
 
+    /**
+     * Sets a repeating task's next reminders once they are a few hours away.
+     * Until then its reminder keeps showing the day that was missed.
+     */
+    public function setComing(DailyPlanItem $item, User $user, int $hoursAhead = 6): bool
+    {
+        $day = $this->nextOpenDay($item, $user);
+        $at = $day ? $this->remindAt($item, $day) : null;
+        if (! $at || $at->gt(now()->addHours($hoursAhead))) {
+            return false;
+        }
+
+        return $this->sync($item, $user, $day) !== null;
+    }
+
     private function nextOpenDay(DailyPlanItem $item, User $user): ?Carbon
     {
         $closed = $item->occurrences()
