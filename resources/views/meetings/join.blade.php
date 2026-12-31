@@ -8,6 +8,11 @@
          failure (WCAG 1.3.1). Classes and spacing are unchanged; public/
          css/responsive.css matches `section` and `main > *` with the same
          declarations, so mobile rendering is identical. --}}
+    @php
+        $isHost = (int) $meeting->user_id === (int) auth()->id();
+        $canCall = ! empty($externalUrl) || ($meeting->status === 'scheduled' && $meeting->videoUrl());
+        $recordUrl = route('meetings.notes', $meeting).'#record-meeting';
+    @endphp
     <section class="max-w-2xl mx-auto px-4 py-8" aria-label="Meeting details">
         <section class="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 shadow-sm">
             <p class="text-sm font-semibold text-emerald-700">My Digital Diary meeting</p>
@@ -29,14 +34,14 @@
                     <h2 class="font-semibold text-slate-900">You’re leaving My Digital Diary</h2>
                     <p class="mt-1 text-sm">This meeting is hosted at <strong>{{ parse_url($externalUrl, PHP_URL_HOST) }}</strong>.</p>
                     <p class="mt-1 break-all text-sm text-slate-600">{{ $externalUrl }}</p>
-                    <a href="{{ $externalUrl }}" target="_blank" rel="noopener noreferrer" class="mt-4 inline-flex rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700">
+                    <a href="{{ $externalUrl }}" data-meeting-call target="_blank" rel="noopener noreferrer" class="mt-4 inline-flex rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700">
                         Continue to external meeting
                     </a>
                 </div>
             @endif
             @if (empty($externalUrl) && $meeting->status === 'scheduled' && ($video = $meeting->videoUrl()))
                 <div class="mt-6">
-                    <a href="{{ $video }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700">
+                    <a href="{{ $video }}" data-meeting-call target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700">
                         <i class="fa-solid fa-video" aria-hidden="true"></i> {{ (int) $meeting->user_id === (int) auth()->id() ? 'Start video call' : 'Join video call' }}
                     </a>
                     @if (parse_url($video, PHP_URL_HOST) === 'meet.jit.si' && (int) $meeting->user_id === (int) auth()->id())
@@ -44,16 +49,25 @@
                     @endif
                 </div>
             @endif
-            @if ((int) $meeting->user_id === (int) auth()->id())
-                <div class="mt-6">
-                    {{-- A new tab, so the call and this page stay open while recording. --}}
-                    <a href="{{ route('meetings.notes', $meeting) }}#record-meeting" target="_blank" class="inline-flex items-center gap-2 rounded-lg border border-emerald-600 bg-white px-4 py-2 font-semibold text-emerald-700 hover:bg-emerald-50">
-                        <i class="fa-solid fa-microphone" aria-hidden="true"></i> Record this meeting
-                    </a>
-                    @if ($meeting->videoUrl())
-                        <p class="mt-2 text-sm text-slate-600">Open the call in Chrome or Edge on a computer first. Then choose to record an online meeting, pick the call's tab and turn on tab audio.</p>
-                    @endif
-                </div>
+            @if ($isHost && $canCall)
+                <label class="mt-4 flex items-start gap-2 text-sm text-slate-700">
+                    <input type="checkbox" id="record-with-call" class="mt-0.5 rounded border-slate-300">
+                    <span><strong>Record this meeting.</strong> I have told everyone and they agree. The call opens in a new tab and this page opens the recorder.</span>
+                </label>
+                <script>
+                    document.querySelectorAll('[data-meeting-call]').forEach(function (link) {
+                        link.addEventListener('click', function () {
+                            if (! document.getElementById('record-with-call').checked) { return; }
+                            try { sessionStorage.setItem('pm-record-meeting-{{ $meeting->id }}', '1'); } catch (error) {}
+                            // Let the browser open the call first.
+                            setTimeout(function () { window.location.href = @json($recordUrl); }, 300);
+                        });
+                    });
+                </script>
+            @elseif ($isHost)
+                <a href="{{ $recordUrl }}" class="mt-6 inline-flex items-center gap-2 rounded-lg border border-emerald-600 bg-white px-4 py-2 font-semibold text-emerald-700 hover:bg-emerald-50">
+                    <i class="fa-solid fa-microphone" aria-hidden="true"></i> Record this meeting
+                </a>
             @endif
             @if ($meeting->status === 'scheduled' && ($inviteUrl = $meeting->inviteUrl()))
                 <div class="mt-6 border-t border-emerald-200 pt-4">

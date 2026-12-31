@@ -7,6 +7,10 @@
 @php
     $tz = auth()->user()?->timezone ?: 'Africa/Kampala';
 
+    // A meeting with a link is recorded from its browser tab plus the
+    // microphone; one without a link is in person, so microphone only.
+    $hasMeetingLink = ($meeting->videoUrl() ?? $meeting->safe_external_url) !== null;
+
     /*
      * Extract attendee emails from the Meeting attendees field.
      * Supports:
@@ -308,7 +312,11 @@
                                 </h2>
 
                                 <p class="mt-1 text-xs leading-5 text-slate-500">
-                                    Click Start Recording, then choose a physical (in-person) or online meeting.
+                                    @if ($hasMeetingLink)
+                                        This meeting has a link, so its call and your microphone are recorded.
+                                    @else
+                                        This meeting has no link, so only your microphone is recorded.
+                                    @endif
                                 </p>
                             </div>
 
@@ -404,11 +412,11 @@
                             <i class="fa-solid fa-circle-info mt-0.5"></i>
 
                             <div>
-                                <strong>Physical meeting:</strong>
-                                <p class="mt-1">Only your microphone is recorded. Allow microphone access and keep this page open.</p>
-
-                                <strong class="mt-2 block">Online meeting:</strong>
-                                <p class="mt-1">When Chrome or Edge asks what to share, pick the meeting tab and turn on <strong>Share tab audio</strong>. Your microphone is recorded too.</p>
+                                @if ($hasMeetingLink)
+                                    <p>Open the call in Chrome or Edge on this computer first. When asked what to share, pick the call's tab and turn on <strong>Share tab audio</strong>.</p>
+                                @else
+                                    <p>Allow microphone access and keep this page open.</p>
+                                @endif
                             </div>
                         </div>
 
@@ -431,11 +439,23 @@
                             <button
                                 type="button"
                                 id="start-recording"
+                                data-mode="{{ $hasMeetingLink ? 'online' : 'physical' }}"
                                 class="meeting-control meeting-control-start"
                             >
                                 <i class="fa-solid fa-circle"></i>
                                 Start Recording
                             </button>
+
+
+                            @if ($hasMeetingLink)
+                                <button
+                                    type="button"
+                                    id="start-recording-microphone"
+                                    class="text-xs font-semibold text-slate-600 underline"
+                                >
+                                    Microphone only
+                                </button>
+                            @endif
 
 
                             <button
@@ -1388,112 +1408,6 @@
 
 
 {{-- =============================================================
-     RECORDING MODE MODAL (physical vs online)
-============================================================== --}}
-<dialog
-    id="recording-mode-dialog"
-    class="meeting-simple-dialog"
-    aria-labelledby="recording-mode-title"
->
-
-    <div class="meeting-simple-dialog-card">
-
-        <header class="meeting-dialog-header">
-
-            <div>
-                <h3
-                    id="recording-mode-title"
-                    class="text-lg font-black text-slate-900"
-                >
-                    What kind of meeting is this?
-                </h3>
-
-                <p class="mt-1 text-xs text-slate-500">
-                    This decides which audio is recorded.
-                </p>
-            </div>
-
-
-            <button
-                type="button"
-                data-close-recording-mode
-                class="meeting-dialog-close"
-                aria-label="Close meeting type dialog"
-            >
-                <i class="fa-solid fa-xmark"></i>
-            </button>
-
-        </header>
-
-
-        <div class="meeting-dialog-body">
-
-            <div class="grid gap-3 sm:grid-cols-2">
-
-                <button
-                    type="button"
-                    class="meeting-mode-option"
-                    data-recording-mode="physical"
-                >
-                    <span class="meeting-audio-source-icon">
-                        <i class="fa-solid fa-people-group"></i>
-                    </span>
-
-                    <span>
-                        <span class="block text-sm font-black text-slate-900">
-                            Physical meeting
-                        </span>
-
-                        <span class="mt-1 block text-xs leading-5 text-slate-500">
-                            In-person. Records your microphone only.
-                        </span>
-                    </span>
-                </button>
-
-
-                <button
-                    type="button"
-                    class="meeting-mode-option"
-                    data-recording-mode="online"
-                >
-                    <span class="meeting-audio-source-icon">
-                        <i class="fa-solid fa-laptop"></i>
-                    </span>
-
-                    <span>
-                        <span class="block text-sm font-black text-slate-900">
-                            Online meeting
-                        </span>
-
-                        <span class="mt-1 block text-xs leading-5 text-slate-500">
-                            Zoom, Meet, Teams… Records the meeting tab audio and your microphone.
-                        </span>
-                    </span>
-                </button>
-
-            </div>
-
-        </div>
-
-
-        <footer class="meeting-dialog-footer">
-
-            <button
-                type="button"
-                data-close-recording-mode
-                class="apple-btn rounded-xl px-4 py-2.5 text-sm font-bold"
-            >
-                Cancel
-            </button>
-
-        </footer>
-
-    </div>
-
-</dialog>
-
-
-{{-- =============================================================
      DELETE RECORDING MODAL
 ============================================================== --}}
 <dialog
@@ -1932,33 +1846,6 @@
 .meeting-audio-source.is-active .meeting-audio-source-icon{
     border-color:#86efac;
     color:#047857;
-}
-
-.meeting-mode-option{
-    display:flex;
-    align-items:flex-start;
-    gap:10px;
-    width:100%;
-    padding:14px;
-    border:1px solid #e2e8f0;
-    border-radius:12px;
-    background:#f8fafc;
-    text-align:left;
-    cursor:pointer;
-    transition:border-color .15s, background .15s;
-}
-
-.meeting-mode-option:hover,
-.meeting-mode-option:focus-visible{
-    border-color:#fda4af;
-    background:#fff1f2;
-    outline:none;
-}
-
-.meeting-mode-option:hover .meeting-audio-source-icon,
-.meeting-mode-option:focus-visible .meeting-audio-source-icon{
-    border-color:#fda4af;
-    color:#e11d48;
 }
 
 .meeting-recording-help{
@@ -3551,7 +3438,6 @@ document.addEventListener(
         [
             'meeting-share-dialog',
             'recording-delete-dialog',
-            'recording-mode-dialog',
             'email-notes-dialog'
         ].forEach(
             function (id) {
@@ -3661,6 +3547,11 @@ document.addEventListener(
         const startButton =
             document.getElementById(
                 'start-recording'
+            );
+
+        const microphoneOnlyButton =
+            document.getElementById(
+                'start-recording-microphone'
             );
 
         const pauseButton =
@@ -4178,6 +4069,13 @@ document.addEventListener(
             state
         ) {
             startButton
+                ?.classList
+                .toggle(
+                    'hidden',
+                    state !== 'idle'
+                );
+
+            microphoneOnlyButton
                 ?.classList
                 .toggle(
                     'hidden',
@@ -5123,17 +5021,13 @@ document.addEventListener(
         }
 
 
-        const recordingModeDialog =
-            document.getElementById(
-                'recording-mode-dialog'
-            );
-
-
         /*
-         * Start Recording click: check consent, then ask whether
-         * this is a physical (in-person) or online meeting.
+         * Start Recording click: check consent, then record. Whether the
+         * meeting has a link decides the mode, so nobody is asked.
          */
-        function promptRecordingMode() {
+        function beginRecording(
+            mode
+        ) {
             clearRecordingMessage();
 
 
@@ -5164,59 +5058,32 @@ document.addEventListener(
             }
 
 
-            if (!recordingModeDialog) {
-                startMeetingRecording(
-                    'physical'
-                );
-
-                return;
-            }
-
-
-            openDialog(
-                recordingModeDialog
+            startMeetingRecording(
+                mode
             );
         }
 
 
-        document
-            .querySelectorAll(
-                '[data-recording-mode]'
-            )
-            .forEach(
-                function (button) {
-                    button.addEventListener(
-                        'click',
-                        function () {
-                            closeDialog(
-                                recordingModeDialog
-                            );
+        // Ticked on the join page, for this meeting and this tab only.
+        try {
+            const consentKey =
+                'pm-record-meeting-{{ $meeting->id }}';
 
-                            startMeetingRecording(
-                                button.dataset.recordingMode
-                            );
-                        }
-                    );
-                }
-            );
+            if (
+                consent
+                && sessionStorage.getItem(consentKey)
+            ) {
+                sessionStorage.removeItem(consentKey);
+                consent.checked = true;
 
-
-        document
-            .querySelectorAll(
-                '[data-close-recording-mode]'
-            )
-            .forEach(
-                function (button) {
-                    button.addEventListener(
-                        'click',
-                        function () {
-                            closeDialog(
-                                recordingModeDialog
-                            );
-                        }
-                    );
-                }
-            );
+                showRecordingMessage(
+                    'Join the call in the other tab, then come back here and click Start Recording.',
+                    'success'
+                );
+            }
+        } catch (error) {
+            // Storage is blocked: the box is ticked here instead.
+        }
 
 
         async function startMeetingRecording(
@@ -5225,21 +5092,14 @@ document.addEventListener(
             clearRecordingMessage();
 
 
+            // Phones cannot capture another tab, so use the microphone there.
             const isOnline =
-                mode === 'online';
+                mode === 'online'
+                && Boolean(navigator.mediaDevices.getDisplayMedia);
 
-
-            if (
-                isOnline
-                && !navigator.mediaDevices.getDisplayMedia
-            ) {
-                showRecordingMessage(
-                    'This browser cannot capture meeting tab audio. Use a recent version of Chrome or Edge on a computer, or choose Physical meeting.',
-                    'error'
-                );
-
-                return;
-            }
+            const fellBack =
+                mode === 'online'
+                && !isOnline;
 
 
             try {
@@ -5495,15 +5355,17 @@ document.addEventListener(
                     recordingStatus.textContent =
                         isOnline
                             ? 'Recording online meeting audio and your microphone.'
-                            : 'Recording physical meeting from your microphone.';
+                            : 'Recording from your microphone.';
                 }
 
 
                 showRecordingMessage(
                     isOnline
                         ? 'Recording started. Meeting tab audio and your microphone are both being captured.'
-                        : 'Recording started. Your microphone is capturing the physical meeting.',
-                    'success'
+                        : fellBack
+                            ? 'Recording your microphone only, because this browser cannot capture the call. Put the call on loudspeaker, or use Chrome or Edge on a computer.'
+                            : 'Recording started. Your microphone is capturing the meeting.',
+                    fellBack ? 'warning' : 'success'
                 );
 
             } catch (error) {
@@ -5563,7 +5425,22 @@ document.addEventListener(
         startButton
             ?.addEventListener(
                 'click',
-                promptRecordingMode
+                function () {
+                    beginRecording(
+                        startButton.dataset.mode
+                    );
+                }
+            );
+
+
+        microphoneOnlyButton
+            ?.addEventListener(
+                'click',
+                function () {
+                    beginRecording(
+                        'physical'
+                    );
+                }
             );
 
 

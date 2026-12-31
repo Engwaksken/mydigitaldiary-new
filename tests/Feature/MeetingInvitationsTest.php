@@ -269,9 +269,9 @@ class MeetingInvitationsTest extends TestCase
         $room = $this->create(['title' => 'With room']);
         $room = Meeting::where('title', 'With room')->sole();
         $this->get(route('meetings.join', $room))->assertOk()->assertSee('Start video call')->assertSee($room->inviteUrl())->assertSee('Copy link')
-            ->assertSee(route('meetings.notes', $room).'#record-meeting', false);
+            ->assertSee('id="record-with-call"', false);
         $ann = User::factory()->create(['email' => 'ann@example.com']);
-        $this->actingAs($ann)->get(route('meetings.join', $room))->assertOk()->assertSee('Join video call')->assertDontSee('Record this meeting');
+        $this->actingAs($ann)->get(route('meetings.join', $room))->assertOk()->assertSee('Join video call')->assertDontSee('Record this meeting')->assertDontSee('record-with-call');
         $this->actingAs($this->owner);
         $this->get(route('meetings.index'))->assertOk()->assertSee('Create a video link')->assertSee('Join meeting')->assertSee('paste a Google Meet or Zoom link');
 
@@ -279,5 +279,26 @@ class MeetingInvitationsTest extends TestCase
         $this->assertSame('0', (new Meeting)->video_call);
         $this->create(['title' => 'Unset', 'video_call' => null]);
         $this->assertNull(Meeting::where('title', 'Unset')->sole()->video_room);
+    }
+
+    public function test_a_meeting_link_decides_how_it_is_recorded(): void
+    {
+        $room = $this->create();
+        $pasted = $this->meetingNamed('Pasted', ['location' => 'https://meet.google.com/abc', 'video_call' => '0']);
+        $inPerson = $this->meetingNamed('In person', ['location' => 'Room B', 'video_call' => '0']);
+        $synced = Meeting::create(['user_id' => $this->owner->id, 'title' => 'Zoom', 'start_at' => '2027-02-10 09:00:00', 'status' => 'scheduled', 'location' => 'https://zoom.example.test/j/1', 'external_platform' => 'zoom', 'external_id' => '1']);
+
+        foreach ([[$room, 'online'], [$pasted, 'online'], [$synced, 'online'], [$inPerson, 'physical']] as [$meeting, $mode]) {
+            $this->get(route('meetings.notes', $meeting))->assertOk()
+                ->assertSee('data-mode="'.$mode.'"', false)->assertDontSee('What kind of meeting is this?');
+        }
+        $this->get(route('meetings.join', $inPerson))->assertOk()->assertSee('Record this meeting')->assertDontSee('id="record-with-call"', false);
+    }
+
+    private function meetingNamed(string $title, array $extra): Meeting
+    {
+        $this->create(['title' => $title] + $extra);
+
+        return Meeting::where('title', $title)->sole();
     }
 }
