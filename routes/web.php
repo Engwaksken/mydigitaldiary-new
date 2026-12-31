@@ -139,6 +139,17 @@ Route::post('/product-updates/unsubscribe/{user}', [\App\Http\Controllers\Produc
     ->middleware(['signed', 'throttle:20,1'])
     ->name('product-updates.unsubscribe.confirm');
 
+// Agree to join the Android closed test: signed in, or from the signed link
+// in a recruitment email. GET only shows the form; POST records the choice.
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('/app-testing', [\App\Http\Controllers\TesterInterestController::class, 'show'])->name('app-testing.mine');
+    Route::post('/app-testing', [\App\Http\Controllers\TesterInterestController::class, 'store'])->middleware('throttle:20,1');
+});
+Route::middleware(['signed', 'throttle:20,1'])->group(function () {
+    Route::get('/app-testing/{user}', [\App\Http\Controllers\TesterInterestController::class, 'show'])->name('app-testing.show');
+    Route::post('/app-testing/{user}', [\App\Http\Controllers\TesterInterestController::class, 'store']);
+});
+
 Route::get('/signed-documents/{signedDocument}/shared', [\App\Http\Controllers\SignatureController::class, 'showSharedDocument'])
     ->middleware('signed')
     ->name('signature.documents.shared');

@@ -65,11 +65,18 @@ return Application::configure(basePath: dirname(__DIR__))
             'webhooks/iotec/subscriptions',
             // Browsers post CSP reports with no session or token.
             'csp-report',
+            // One-click unsubscribe is posted by the mail provider; the
+            // signed URL is what authorises it.
+            'product-updates/unsubscribe/*',
         ]);
 
         // Framing, referrer, device-permission and CSP headers on every
         // response (app/Http/Middleware/SecurityHeaders.php).
         $middleware->append(SecurityHeaders::class);
+
+        // Which days each person used the web or the app (Admin > App & Web Usage).
+        $middleware->web(append: [\App\Http\Middleware\TrackUsage::class]);
+        $middleware->api(append: [\App\Http\Middleware\TrackUsage::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

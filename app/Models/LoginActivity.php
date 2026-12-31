@@ -20,6 +20,22 @@ class LoginActivity extends Model
         'logged_in_at' => 'datetime',
     ];
 
+    /** App sign-ins create a token rather than a session, so no Login event records them. */
+    public static function recordAppLogin(User $user): void
+    {
+        try {
+            static::create([
+                'user_id' => $user->id,
+                'guard' => 'app',
+                'ip_address' => request()->ip(),
+                'user_agent' => request()->userAgent(),
+                'logged_in_at' => now(),
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -31,6 +47,10 @@ class LoginActivity extends Model
      */
     public function deviceLabel(): string
     {
+        if ($this->guard === 'app') {
+            return 'Mobile app';
+        }
+
         $ua = strtolower((string) $this->user_agent);
 
         $browser = match (true) {

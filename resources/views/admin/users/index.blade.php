@@ -125,7 +125,7 @@
             </button>
         </div>
 
-        <form method="GET" class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_170px_170px_220px_auto]">
+        <form method="GET" class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <input name="search"
                    value="{{ request('search') }}"
                    class="pm-input w-full"
@@ -150,6 +150,20 @@
                 <option value="">Choose appreciation status (optional)</option>
                 <option value="sent_this_week" @selected(request('appreciation') === 'sent_this_week')>Sent this week</option>
                 <option value="not_sent_this_week" @selected(request('appreciation') === 'not_sent_this_week')>Not sent this week</option>
+            </select>
+
+            <select name="usage" class="pm-input w-full" aria-label="App and web use">
+                <option value="">Choose app or web use (optional)</option>
+                @foreach (\App\Services\AdminUserFilter::USAGE as $value => $label)
+                    <option value="{{ $value }}" @selected(request('usage') === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
+
+            <select name="testing" class="pm-input w-full" aria-label="App testing">
+                <option value="">Choose app testing status (optional)</option>
+                @foreach (\App\Services\AdminUserFilter::TESTING as $value => $label)
+                    <option value="{{ $value }}" @selected(request('testing') === $value)>{{ $label }}</option>
+                @endforeach
             </select>
 
             <button class="apple-btn rounded-xl px-4 py-2 text-sm font-bold">
@@ -670,7 +684,7 @@
 
             <div id="admin-bulk-filtered-note" class="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900" hidden>
                 <i class="fa-solid fa-filter mr-1" aria-hidden="true"></i>
-                Everyone matching: <strong>{{ $filter->description() }}</strong>. Only Send Appreciation Email and Send Announcement work for a selection this large.
+                Everyone matching: <strong>{{ $filter->description() }}</strong>. Only Send Appreciation Email, Send Announcement and Send Email Campaign work for a selection this large.
             </div>
 
             <div>
@@ -692,6 +706,7 @@
                     <option value="reactivate" data-ids-only>Reactivate Users</option>
                     <option value="appreciation">Send Appreciation Email</option>
                     <option value="announcement">Send Announcement</option>
+                    <option value="campaign">Send Email Campaign</option>
                     <option value="resend_verification">Resend Verification Email</option>
                     <option value="mark_verified">Mark Email as Verified</option>
                     <option value="delete" data-ids-only>Delete Users</option>
@@ -1161,8 +1176,8 @@
         var ids = pmUniqueSelectedUserIds();
         var action = form.elements.namedItem('action').value;
 
-        if (pmBulkScope === 'filtered' && ['appreciation', 'announcement'].indexOf(action) === -1) {
-            alert('Only Send Appreciation Email and Send Announcement work for everyone matching the filters. Tick users individually for other actions.');
+        if (pmBulkScope === 'filtered' && ['appreciation', 'announcement', 'campaign'].indexOf(action) === -1) {
+            alert('Only Send Appreciation Email, Send Announcement and Send Email Campaign work for everyone matching the filters. Tick users individually for other actions.');
             return false;
         }
 

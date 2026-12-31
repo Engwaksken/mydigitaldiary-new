@@ -2,7 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\EmailCampaign;
+use App\Models\EmailCampaignRecipient;
+use App\Models\TesterProfile;
 use App\Models\User;
+use App\Models\UserActivityDay;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -18,13 +22,20 @@ class AdminUserFilter
 
     public const SUBSCRIPTION_STATUSES = ['active', 'trial', 'inactive', 'expired', 'suspended', 'cancelled'];
 
-    public const KEYS = ['search', 'subscription_status', 'verification', 'appreciation'];
+    public const KEYS = ['search', 'subscription_status', 'verification', 'appreciation', 'usage', 'testing'];
+
+    /** Used in the last 30 days (App & Web Usage). */
+    public const USAGE = ['app' => 'Used the app (30 days)', 'web' => 'Used the web (30 days)', 'none' => 'Not active (30 days)'];
+
+    public const TESTING = ['agreed' => 'Agreed to test', 'invited' => 'Asked, no reply', 'never' => 'Never asked to test', 'unsubscribed' => 'Unsubscribed from emails'];
 
     public function __construct(
         public readonly string $search = '',
         public readonly string $subscriptionStatus = '',
         public readonly string $verification = '',
         public readonly string $appreciation = '',
+        public readonly string $usage = '',
+        public readonly string $testing = '',
     ) {
     }
 
@@ -38,6 +49,8 @@ class AdminUserFilter
             $value('subscription_status'),
             in_array($value('verification'), ['verified', 'unverified'], true) ? $value('verification') : '',
             in_array($value('appreciation'), [self::APPRECIATION_SENT, self::APPRECIATION_NOT_SENT], true) ? $value('appreciation') : '',
+            isset(self::USAGE[$value('usage')]) ? $value('usage') : '',
+            isset(self::TESTING[$value('testing')]) ? $value('testing') : '',
         );
     }
 
@@ -81,6 +94,26 @@ class AdminUserFilter
                 $this->appreciation === self::APPRECIATION_SENT
                     ? $query->whereExists($exists)
                     : $query->whereNotExists($exists);
+            })
+            ->when($this->usage !== '', function (Builder $query): void {
+                $active = UserActivityDay::query()->select('user_id')->where('day', '>=', today()->subDays(29)->toDateString());
+
+                $this->usage === 'none'
+                    ? $query->whereNotIn('id', $active)
+                    : $query->whereIn('id', $active->where('channel', $this->usage));
+            })
+            ->when($this->testing !== '', function (Builder $query): void {
+                $agreed = TesterProfile::query()->select('user_id');
+                $asked = EmailCampaignRecipient::query()->select('user_id')
+                    ->whereIn('status', EmailCampaignRecipient::RECEIVED)
+                    ->whereHas('campaign', fn ($campaign) => $campaign->where('type', EmailCampaign::RECRUITMENT));
+
+                match ($this->testing) {
+                    'agreed' => $query->whereIn('id', $agreed->whereNull('withdrawn_at')),
+                    'invited' => $query->whereIn('id', $asked)->whereNotIn('id', $agreed),
+                    'never' => $query->whereNotIn('id', $asked)->whereNotIn('id', $agreed),
+                    'unsubscribed' => $query->where('engagement_notification_preferences->'.AnnouncementAudience::EMAIL_PREFERENCE, false),
+                };
             });
     }
 
@@ -92,6 +125,8 @@ class AdminUserFilter
             'subscription_status' => $this->subscriptionStatus,
             'verification' => $this->verification,
             'appreciation' => $this->appreciation,
+            'usage' => $this->usage,
+            'testing' => $this->testing,
         ], fn (string $value) => $value !== '');
     }
 
@@ -110,6 +145,8 @@ class AdminUserFilter
             $this->subscriptionStatus !== '' ? ucfirst(strtolower($this->subscriptionStatus)).' subscription' : null,
             $this->appreciation === self::APPRECIATION_SENT ? 'Appreciation sent this week' : null,
             $this->appreciation === self::APPRECIATION_NOT_SENT ? 'Appreciation not sent this week' : null,
+            self::USAGE[$this->usage] ?? null,
+            self::TESTING[$this->testing] ?? null,
         ]));
     }
 

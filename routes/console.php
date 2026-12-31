@@ -243,6 +243,26 @@ Schedule::command('appreciation:dispatch-scheduled')
 
 /*
 |--------------------------------------------------------------------------
+| Email Campaigns and Usage Clean-up
+|--------------------------------------------------------------------------
+|
+| campaigns:send sends a small batch each minute, within the limits set in
+| Admin > App Testers > Settings. Daily usage rows are kept for 400 days.
+|
+*/
+Schedule::command('campaigns:send')
+    ->everyMinute()
+    ->withoutOverlapping(5);
+
+Schedule::call(fn () => \App\Models\UserActivityDay::query()
+    ->where('day', '<', today()->subDays(\App\Models\UserActivityDay::KEEP_DAYS)->toDateString())
+    ->delete())
+    ->dailyAt('02:25')
+    ->name('cleanup-user-activity-days')
+    ->withoutOverlapping();
+
+/*
+|--------------------------------------------------------------------------
 | Today's Insight
 |--------------------------------------------------------------------------
 |

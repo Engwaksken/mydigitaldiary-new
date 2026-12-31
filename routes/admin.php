@@ -467,6 +467,39 @@ Route::middleware([
 
         /*
         |--------------------------------------------------------------------------
+        | App and web usage, Google Play testers and email campaigns
+        |--------------------------------------------------------------------------
+        */
+
+        Route::get('usage', [\App\Http\Controllers\Admin\AdminUsageController::class, 'index'])->name('usage.index');
+
+        Route::controller(\App\Http\Controllers\Admin\AdminTesterController::class)
+            ->prefix('testers')->name('testers.')->group(function (): void {
+                Route::get('/', 'index')->name('index');
+                Route::get('export', 'export')->name('export');
+                Route::post('export', 'download')->middleware('throttle:20,1')->name('download');
+                Route::post('mark-listed', 'markListed')->name('mark-listed');
+                Route::post('snapshots', 'storeSnapshot')->name('snapshots.store');
+                Route::get('settings', 'settings')->name('settings');
+                Route::put('settings', 'updateSettings')->name('settings.update');
+                Route::post('suppressions', 'suppress')->name('suppressions.store');
+                Route::delete('suppressions/{suppression}', 'unsuppress')->whereNumber('suppression')->name('suppressions.destroy');
+            });
+
+        Route::resource('campaigns', \App\Http\Controllers\Admin\AdminEmailCampaignController::class)
+            ->whereNumber('campaign');
+
+        Route::controller(\App\Http\Controllers\Admin\AdminEmailCampaignController::class)
+            ->prefix('campaigns/{campaign}')->whereNumber('campaign')->name('campaigns.')->group(function (): void {
+                Route::post('test', 'test')->middleware('throttle:10,10')->name('test');
+                Route::post('approve', 'approve')->name('approve');
+                Route::post('pause', 'pause')->name('pause');
+                Route::post('resume', 'resume')->name('resume');
+                Route::post('cancel', 'cancel')->name('cancel');
+            });
+
+        /*
+        |--------------------------------------------------------------------------
         | Appreciation emails (history and scheduled campaigns)
         |--------------------------------------------------------------------------
         */

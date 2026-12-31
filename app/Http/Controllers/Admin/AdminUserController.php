@@ -934,9 +934,11 @@ class AdminUserController extends Controller
 
         $token = AdminUserSelection::store($ids, $filter->description());
 
-        return $data['action'] === 'appreciation'
-            ? redirect()->route('admin.users.appreciation.preview', ['selection' => $token])
-            : redirect()->route('admin.announcements.create', ['selection' => $token]);
+        return redirect()->route(match ($data['action']) {
+            'appreciation' => 'admin.users.appreciation.preview',
+            'campaign' => 'admin.campaigns.create',
+            default => 'admin.announcements.create',
+        }, ['selection' => $token]);
     }
 
     /**
@@ -1042,6 +1044,12 @@ class AdminUserController extends Controller
         if ($data['action'] === 'appreciation') {
             // Review each person's message before anything is sent.
             return redirect()->route('admin.users.appreciation.preview', ['ids' => $ids->implode(',')]);
+        }
+
+        if ($data['action'] === 'campaign') {
+            $token = AdminUserSelection::store($ids->all(), 'users ticked on the Users page');
+
+            return redirect()->route('admin.campaigns.create', ['selection' => $token]);
         }
 
         if ($data['action'] === 'announcement') {

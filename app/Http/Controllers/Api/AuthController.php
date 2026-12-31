@@ -190,6 +190,7 @@ class AuthController extends Controller
         // reusing one, so logging in on a new device doesn't invalidate a
         // session already active on another.
         $token = $user->createToken('flutter-app')->plainTextToken;
+        \App\Models\LoginActivity::recordAppLogin($user);
 
         return response()->json([
             'token' => $token,

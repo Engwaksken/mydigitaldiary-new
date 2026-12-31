@@ -112,6 +112,7 @@ class BiometricAuthController extends Controller
         // successful local biometric verification. The biometric credential
         // itself is not used as the Bearer token for normal API traffic.
         $token = $user->createToken('flutter-biometric')->plainTextToken;
+        \App\Models\LoginActivity::recordAppLogin($user);
 
         return response()->json([
             'token' => $token,
