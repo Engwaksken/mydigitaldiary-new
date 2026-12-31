@@ -268,7 +268,11 @@ class MeetingInvitationsTest extends TestCase
 
         $room = $this->create(['title' => 'With room']);
         $room = Meeting::where('title', 'With room')->sole();
-        $this->get(route('meetings.join', $room))->assertOk()->assertSee('Start video call')->assertSee($room->inviteUrl())->assertSee('Copy link');
+        $this->get(route('meetings.join', $room))->assertOk()->assertSee('Start video call')->assertSee($room->inviteUrl())->assertSee('Copy link')
+            ->assertSee(route('meetings.notes', $room).'#record-meeting', false);
+        $ann = User::factory()->create(['email' => 'ann@example.com']);
+        $this->actingAs($ann)->get(route('meetings.join', $room))->assertOk()->assertSee('Join video call')->assertDontSee('Record this meeting');
+        $this->actingAs($this->owner);
         $this->get(route('meetings.index'))->assertOk()->assertSee('Create a video link')->assertSee('Join meeting')->assertSee('paste a Google Meet or Zoom link');
 
         // Off by default, and choosing nothing makes no room.

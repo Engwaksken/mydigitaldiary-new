@@ -44,6 +44,17 @@
                     @endif
                 </div>
             @endif
+            @if ((int) $meeting->user_id === (int) auth()->id())
+                <div class="mt-6">
+                    {{-- A new tab, so the call and this page stay open while recording. --}}
+                    <a href="{{ route('meetings.notes', $meeting) }}#record-meeting" target="_blank" class="inline-flex items-center gap-2 rounded-lg border border-emerald-600 bg-white px-4 py-2 font-semibold text-emerald-700 hover:bg-emerald-50">
+                        <i class="fa-solid fa-microphone" aria-hidden="true"></i> Record this meeting
+                    </a>
+                    @if ($meeting->videoUrl())
+                        <p class="mt-2 text-sm text-slate-600">Open the call in Chrome or Edge on a computer first. Then choose to record an online meeting, pick the call's tab and turn on tab audio.</p>
+                    @endif
+                </div>
+            @endif
             @if ($meeting->status === 'scheduled' && ($inviteUrl = $meeting->inviteUrl()))
                 <div class="mt-6 border-t border-emerald-200 pt-4">
                     <label for="meeting-invite-url" class="text-sm font-semibold text-slate-900">Link for guests</label>
