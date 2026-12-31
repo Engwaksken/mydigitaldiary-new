@@ -91,7 +91,7 @@ class ExpenseBudgetLinkService
         }
 
         try {
-            return Carbon::createFromFormat('Y-m', (string) $budget->month_year)->format('F Y').' budget';
+            return Carbon::createFromFormat('!Y-m', (string) $budget->month_year)->format('F Y').' budget';
         } catch (\Throwable) {
             return 'Budget';
         }
