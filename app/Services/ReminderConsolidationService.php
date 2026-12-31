@@ -37,7 +37,7 @@ class ReminderConsolidationService
                 ->get()
                 ->each(function (DailyPlanItem $item) use ($user): void {
                     try {
-                        app(DailyPlannerTaskReminderService::class)->syncNext($item, $user);
+                        app(DailyPlannerTaskReminderService::class)->refresh($item, $user);
                     } catch (\Throwable $exception) {
                         report($exception);
                     }
@@ -66,7 +66,7 @@ class ReminderConsolidationService
                 ->get()
                 ->each(function (ProjectTask $task) use ($user): void {
                     try {
-                        app(ProjectTaskReminderService::class)->sync($task, $user);
+                        app(ProjectTaskReminderService::class)->refresh($task, $user);
                     } catch (\Throwable $exception) {
                         report($exception);
                     }

@@ -89,6 +89,17 @@ class ProjectTaskReminderService
         return $primary;
     }
 
+    /** Fills in missing reminders without starting an overdue task's follow-ups again. */
+    public function refresh(ProjectTask $task, User $user): void
+    {
+        $at = $this->remindAt($task, $user);
+        if ($at && app(ReminderCadenceService::class)->isOver($at)) {
+            return;
+        }
+
+        $this->sync($task, $user);
+    }
+
     public function cancel(ProjectTask $task, User $user): void
     {
         if (! Schema::hasTable('reminders')) return;

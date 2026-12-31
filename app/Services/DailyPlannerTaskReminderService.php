@@ -108,6 +108,20 @@ class DailyPlannerTaskReminderService
     }
 
     /**
+     * Fills in missing reminders without starting the follow-ups of an
+     * overdue task again. For lists, which are opened many times a day.
+     */
+    public function refresh(DailyPlanItem $item, User $user): void
+    {
+        $at = $item->isRecurring() ? null : $this->remindAt($item);
+        if ($at && app(ReminderCadenceService::class)->isOver($at)) {
+            return;
+        }
+
+        $this->syncNext($item, $user);
+    }
+
+    /**
      * Reminders for the next time this task is still to be done. A repeating
      * task rings for its next open day, not again for one already done.
      */
@@ -140,7 +154,12 @@ class DailyPlannerTaskReminderService
 
         $day = Carbon::today();
         for ($ahead = 0; $ahead <= 366; $ahead++, $day->addDay()) {
-            if ($item->occursOn($day) && ! in_array($day->toDateString(), $closed, true)) {
+            if (! $item->occursOn($day) || in_array($day->toDateString(), $closed, true)) {
+                continue;
+            }
+            // Today's reminders may be over already: then the next day is next.
+            $at = $this->remindAt($item, $day);
+            if (! $at || ! app(ReminderCadenceService::class)->isOver($at)) {
                 return $day;
             }
         }

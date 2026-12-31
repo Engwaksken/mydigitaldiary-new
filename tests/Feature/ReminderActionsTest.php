@@ -40,7 +40,7 @@ class ReminderActionsTest extends TestCase
 
     private function task(array $data = []): DailyPlanItem
     {
-        $plan = DailyPlan::firstOrCreate(['user_id' => $this->user->id, 'plan_date' => '2027-02-10'], ['title' => 'Plan']);
+        $plan = DailyPlan::first() ?? DailyPlan::create(['user_id' => $this->user->id, 'plan_date' => '2027-02-10', 'title' => 'Plan']);
         $item = DailyPlanItem::create([
             'daily_plan_id' => $plan->id, 'title' => 'Call the bank', 'priority' => 'high',
             'start_time' => '09:00:00', 'end_time' => '09:45:00', 'repeat_type' => 'once',
@@ -166,6 +166,40 @@ class ReminderActionsTest extends TestCase
         $this->assertFalse($moved->isRecurring());
         $this->assertSame('2027-02-13', $moved->plan->plan_date->toDateString());
         $this->assertSame('daily', $task->fresh()->repeat_type);
+    }
+
+    public function test_opening_the_list_does_not_ring_overdue_items_again(): void
+    {
+        $task = $this->task();
+        $daily = $this->task(['title' => 'Stretch', 'repeat_type' => 'daily', 'repeat_interval' => 1, 'repeat_starts_on' => '2027-02-10']);
+        $project = ProjectTask::create([
+            'project_id' => Project::create(['user_id' => $this->user->id, 'name' => 'Report', 'status' => 'planned'])->id,
+            'user_id' => $this->user->id, 'title' => 'Draft', 'status' => 'todo', 'due_date' => '2027-02-10', 'due_time' => '09:00:00',
+            'reminder_enabled' => true, 'reminder_offset_minutes' => 0, 'reminder_channel' => 'push',
+        ]);
+        app(ProjectTaskReminderService::class)->sync($project, $this->user);
+
+        // Between the follow-ups, the one still to come stays as planned.
+        $this->travelTo(Carbon::parse('2027-02-10 09:25:00'));
+        $this->artisan('reminders:send');
+        $this->get(route('reminders.index'))->assertOk();
+        $this->assertSame(1, $this->activeFor('daily_plan_item', $task->id));
+        $this->assertSame('2027-02-10 09:30:00', $this->nudge('daily_plan_item', $task->id, 5)->next_run_at->toDateTimeString());
+
+        $this->travelTo(Carbon::parse('2027-02-10 11:00:00'));
+        $this->artisan('reminders:send');
+        $rung = $this->user->notifications()->count();
+        $this->get(route('reminders.index'))->assertOk()->assertSee('Was due Wed 10 Feb 2027, 9:00 AM');
+        Sanctum::actingAs($this->user);
+        $this->getJson('/api/reminders')->assertOk();
+
+        $this->travelTo(Carbon::parse('2027-02-10 11:30:00'));
+        $this->artisan('reminders:send');
+        $this->assertSame($rung, $this->user->notifications()->count());
+        $this->assertSame(0, $this->activeFor('daily_plan_item', $task->id));
+        $this->assertSame(0, $this->activeFor('project_task', $project->id));
+        // The repeating task is set for tomorrow instead.
+        $this->assertSame('2027-02-11 08:30:00', $this->nudge('daily_plan_item', $daily->id, 0)->next_run_at->toDateTimeString());
     }
 
     public function test_project_task_can_be_moved_and_done(): void

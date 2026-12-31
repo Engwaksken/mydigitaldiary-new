@@ -57,6 +57,12 @@ class ReminderCadenceService
         return $future;
     }
 
+    /** Whether every nudge for this time, follow-ups included, is over. */
+    public function isOver(CarbonInterface $dueAt): bool
+    {
+        return Carbon::instance($dueAt)->subMinutes(min(self::OFFSETS))->isPast();
+    }
+
     /**
      * Stable identifier for one nudge of a source row, used as the reminder's
      * source_signature so sync() can upsert each nudge independently.
