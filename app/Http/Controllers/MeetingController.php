@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Mail\MeetingInvitationMail;
 use App\Models\Meeting;
+use App\Services\MeetingInvitations;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,6 +29,10 @@ class MeetingController extends CrudController
 
         ['tab' => 'Details', 'name' => 'location', 'label' => 'Location / Video Link', 'type' => 'text', 'placeholder' => 'e.g. Conference Room B, or a Zoom/Meet link'],
         ['tab' => 'Details', 'name' => 'attendees', 'label' => 'Attendees', 'type' => 'text', 'placeholder' => 'name@example.com, colleague@example.com'],
+        ['tab' => 'Details', 'name' => 'video_call', 'label' => 'Video call', 'type' => 'select', 'options' => [
+            '1' => 'Create a video link',
+            '0' => 'No video link',
+        ]],
 
         ['tab' => 'Details', 'name' => 'status', 'label' => 'Status', 'type' => 'select', 'required' => true, 'options' => [
             'scheduled' => 'Scheduled',
@@ -162,7 +166,8 @@ class MeetingController extends CrudController
             'end_at' => ['nullable','date'],
 
             'location' => ['nullable','string','max:255'],
-            'attendees' => ['nullable','string'],
+            'attendees' => ['nullable','string', MeetingInvitations::limit()],
+            'video_call' => ['nullable','boolean'],
             'status' => ['required','in:scheduled,completed,cancelled'],
             'notes' => ['nullable','string'],
             'set_reminder' => ['nullable','boolean'],
@@ -251,6 +256,7 @@ class MeetingController extends CrudController
     {
         $data = $this->normaliseMeetingForm($request);
         $data['user_id'] = $request->user()->id;
+        $data['video_room'] = (new Meeting)->roomFor($request->boolean('video_call', blank($data['location'])), $data['location']);
         if (empty($data['recurrence_frequency'])) {
             $data['recurrence_days_of_week'] = null;
             $data['recurrence_ends_at'] = null;
@@ -268,9 +274,9 @@ class MeetingController extends CrudController
             $this->createLinkedReminder($request, $meeting);
         }
 
-        $this->afterSave($request, $meeting, wasCreated: true);
+        $emailed = app(MeetingInvitations::class)->created($meeting);
 
-        return redirect()->route('meetings.index')->with('success', 'Meeting created.');
+        return redirect()->route('meetings.index')->with('success', 'Meeting created.'.MeetingInvitations::summary($emailed));
     }
 
     /**
@@ -294,15 +300,16 @@ class MeetingController extends CrudController
             $data['recurrence_days_of_week'] = $this->parseDaysOfWeek($data['recurrence_days_of_week'] ?? null);
         }
 
+        $data['video_room'] = $meeting->roomFor($request->boolean('video_call', (bool) $meeting->video_room), $data['location']);
         $meeting->update($data);
 
         if ($request->boolean('set_reminder')) {
             $this->createLinkedReminder($request, $meeting);
         }
 
-        $this->afterSave($request, $meeting, wasCreated: false);
+        $emailed = app(MeetingInvitations::class)->updated($meeting);
 
-        return redirect()->route('meetings.index')->with('success', 'Meeting updated.');
+        return redirect()->route('meetings.index')->with('success', 'Meeting updated.'.MeetingInvitations::summary($emailed));
     }
 
     /**
@@ -352,10 +359,20 @@ class MeetingController extends CrudController
 
         $meetings->each->delete();
         $deleted = $meetings->count();
+        $emailed = MeetingInvitations::summary(app(MeetingInvitations::class)->deleted($meetings));
 
-        return back()->with('success', $deleted === 1
+        return back()->with('success', ($deleted === 1
             ? '1 Meeting deleted.'
-            : "{$deleted} Meetings deleted.");
+            : "{$deleted} Meetings deleted.").$emailed);
+    }
+
+    public function destroy(Request $request, int $id): RedirectResponse
+    {
+        $meeting = Meeting::where('user_id', $request->user()->id)->findOrFail($id);
+        $meeting->delete();
+        $emailed = app(MeetingInvitations::class)->deleted(collect([$meeting]));
+
+        return back()->with('success', 'Meeting deleted.'.MeetingInvitations::summary($emailed));
     }
 
     /**
@@ -506,6 +523,7 @@ class MeetingController extends CrudController
             'attendees' => $source->attendees,
             'status' => $source->status,
             'notes' => $source->notes,
+            'video_room' => $source->video_room,
             // Keep the source classification on the copy. The foreign key is
             // nullified when its source is deleted, so relying on the relation
             // alone would incorrectly turn a copied external event into a
@@ -521,10 +539,7 @@ class MeetingController extends CrudController
         return back()->with('success', 'Meeting added to your Meetings calendar.');
     }
 
-    /**
-     * A diary join is intentionally only a protected landing route; it does
-     * not provision or connect to a video-call service.
-     */
+    /** The signed-in version of the guest page, for the organiser and attendees with an account. */
     public function join(Request $request, Meeting $meeting)
     {
         abort_unless($meeting->isInternallyCreated(), 404);
@@ -599,7 +614,8 @@ class MeetingController extends CrudController
         $data = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'location' => ['nullable', 'string', 'max:255'],
-            'attendees' => ['nullable', 'string'],
+            'attendees' => ['nullable', 'string', MeetingInvitations::limit()],
+            'video_call' => ['nullable', 'boolean'],
             'status' => ['required', 'in:scheduled,completed,cancelled'],
             'notes' => ['nullable', 'string'],
             'set_reminder' => ['nullable', 'boolean'],
@@ -648,6 +664,7 @@ class MeetingController extends CrudController
             ?: config('app.timezone', 'Africa/Kampala');
 
         $created = 0;
+        $emailed = ['sent' => 0, 'failed' => []];
 
         foreach ($data['slots'] as $index => $slot) {
             $startHour = (int) $slot['start_hour'];
@@ -730,16 +747,14 @@ class MeetingController extends CrudController
                 'attendees' => $data['attendees'] ?? null,
                 'status' => $data['status'],
                 'notes' => $data['notes'] ?? null,
+                'video_room' => (new Meeting)->roomFor($request->boolean('video_call', blank($data['location'] ?? null)), $data['location'] ?? null),
             ]);
 
             if ($request->boolean('set_reminder')) {
                 $this->createLinkedReminder($request, $meeting);
             }
 
-            $this->sendInvitations(
-                $meeting,
-                (string) $request->user()->name
-            );
+            $emailed = array_merge_recursive($emailed, app(MeetingInvitations::class)->created($meeting));
 
             $created++;
         }
@@ -748,32 +763,11 @@ class MeetingController extends CrudController
             ->route('meetings.index')
             ->with(
                 'success',
-                "{$created} meeting(s) scheduled."
+                "{$created} meeting(s) scheduled.".MeetingInvitations::summary([
+                    'sent' => array_sum((array) $emailed['sent']),
+                    'failed' => $emailed['failed'],
+                ])
             );
-    }
-
-    /**
-     * Hook from CrudController::store()/update() - sends an invitation
-     * email to every address in the attendees field whenever a meeting
-     * is created OR its attendee list changes on edit. Doesn't fire for
-     * every OTHER field edit (e.g. just fixing a typo in the notes)
-     * being resent as a "you're invited" email would be noise/confusing
-     * for anyone already invited.
-     */
-    protected function afterSave(Request $request, $item, bool $wasCreated): void
-    {
-        if ($wasCreated || $item->wasChanged('attendees')) {
-            $this->sendInvitations($item, $request->user()->name);
-        }
-    }
-
-    private function sendInvitations(Meeting $meeting, string $organizerName): void
-    {
-        $emails = $meeting->attendeeEmails();
-
-        foreach ($emails as $email) {
-            Mail::to($email)->send(new MeetingInvitationMail($meeting, $organizerName));
-        }
     }
 
     /**

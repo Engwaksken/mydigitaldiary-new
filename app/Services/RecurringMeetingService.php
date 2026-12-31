@@ -30,6 +30,14 @@ class RecurringMeetingService
             return 0;
         }
 
+        // Dates made before invitations existed join their series here, once.
+        if (! $parent->calendar_uid) {
+            $parent->ensureInviteKeys();
+            $parent->recurrenceInstances()->whereNull('calendar_uid')->toBase()
+                ->update(['calendar_uid' => $parent->calendar_uid, 'occurrence_at' => \Illuminate\Support\Facades\DB::raw('start_at')]);
+        }
+        $parent->ensureInviteKeys();
+
         $existingFutureCount = $parent->recurrenceInstances()
             ->where('start_at', '>=', now())
             ->count();
@@ -45,8 +53,13 @@ class RecurringMeetingService
         // topping up an already-partially-generated series continues
         // from where it left off instead of restarting from the
         // parent's original date every time.
-        $lastGenerated = $parent->recurrenceInstances()->orderByDesc('start_at')->first();
-        $cursor = $lastGenerated ? $lastGenerated->start_at->copy() : $parent->start_at->copy();
+        // Continue from the date a row stands for and the series' own time, so
+        // moving one meeting does not shift the ones generated after it.
+        $lastGenerated = $parent->recurrenceInstances()->orderByRaw('COALESCE(occurrence_at, start_at) DESC')->first();
+        $seriesStart = $parent->occurrence_at ?? $parent->start_at;
+        $cursor = $lastGenerated
+            ? ($lastGenerated->occurrence_at ?? $lastGenerated->start_at)->copy()->setTimeFrom($seriesStart)
+            : $seriesStart->copy();
         $duration = $parent->start_at->diffInMinutes($parent->end_at ?? $parent->start_at);
 
         $created = 0;
@@ -59,11 +72,11 @@ class RecurringMeetingService
                 break; // no more valid days for this rule (shouldn't normally happen, but guards against it)
             }
 
-            if ($parent->recurrence_ends_at && $cursor->startOfDay()->gt($parent->recurrence_ends_at->copy()->endOfDay())) {
+            if ($parent->recurrence_ends_at && $cursor->copy()->startOfDay()->gt($parent->recurrence_ends_at->copy()->endOfDay())) {
                 break; // reached the recurrence's own end date
             }
 
-            Meeting::create([
+            (new Meeting)->forceFill([
                 'user_id' => $parent->user_id,
                 'title' => $parent->title,
                 'start_at' => $cursor,
@@ -73,7 +86,12 @@ class RecurringMeetingService
                 'status' => 'scheduled',
                 'notes' => $parent->notes,
                 'recurrence_parent_id' => $parent->id,
-            ]);
+                'video_room' => $parent->video_room,
+                'calendar_uid' => $parent->calendar_uid,
+                'occurrence_at' => $cursor,
+                'invited_emails' => $parent->invited_emails,
+                'invite_sequence' => (int) $parent->invite_sequence,
+            ])->save();
 
             $created++;
         }

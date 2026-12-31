@@ -150,6 +150,12 @@ Route::middleware(['signed', 'throttle:20,1'])->group(function () {
     Route::post('/app-testing/{user}', [\App\Http\Controllers\TesterInterestController::class, 'store']);
 });
 
+// The link in a meeting invitation. No account needed; the token is the key.
+Route::middleware('throttle:60,1')->where(['token' => '[A-Za-z0-9]{32}'])->group(function () {
+    Route::get('/meet/{token}', [\App\Http\Controllers\GuestMeetingController::class, 'show'])->name('meetings.guest');
+    Route::get('/meet/{token}/calendar.ics', [\App\Http\Controllers\GuestMeetingController::class, 'calendar'])->name('meetings.guest.calendar');
+});
+
 Route::get('/signed-documents/{signedDocument}/shared', [\App\Http\Controllers\SignatureController::class, 'showSharedDocument'])
     ->middleware('signed')
     ->name('signature.documents.shared');

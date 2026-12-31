@@ -1,32 +1,53 @@
 @component('mail::message')
-# You're invited: {{ $meeting->title }}
+@if ($kind === 'cancel')
+# Cancelled: {{ $details['title'] }}
 
-**{{ $organizerName }}** has invited you to a meeting.
+**{{ $details['organizer'] }}** has cancelled this meeting, or you are no longer invited to it.
+@elseif ($kind === 'update')
+# Changed: {{ $details['title'] }}
+
+**{{ $details['organizer'] }}** has changed this meeting. These are the new details.
+@else
+# You're invited: {{ $details['title'] }}
+
+**{{ $details['organizer'] }}** has invited you to a meeting.
+@endif
 
 @component('mail::panel')
-**When:** {{ $meeting->start_at?->format('l, F j, Y \a\t g:i A') ?? 'Not yet set' }}
-@if ($meeting->end_at)
-**Ends:** {{ $meeting->end_at->format('g:i A') }}
+@foreach ($details['when'] as $when)
+**When:** {{ $when }}<br>
+@endforeach
+@if ($details['repeats'])
+**Repeats:** {{ $details['repeats'] }}<br>
 @endif
-@if ($meeting->location)
-@if ($meeting->diary_join_url)
-**Location / Link:** [View in My Digital Diary]({{ $meeting->diary_join_url }})
+@if ($details['location'])
+**Location:** {{ $details['location'] }}<br>
+@endif
+@if ($details['video'] && $kind !== 'cancel')
+**Video call:** use the button below
+@endif
+@endcomponent
+
+@if ($details['invite_url'])
+@component('mail::button', ['url' => $details['invite_url']])
+{{ $details['video'] ? 'Join meeting' : 'View meeting' }}
+@endcomponent
+
+You do not need an account. Anyone with this link can open the meeting, so only share it with people who should join.
+
+Do you use {{ $siteSettings->site_name ?? config('app.name') }}? [Open it in your diary]({{ $details['diary_url'] }}).
+@endif
+
+@if ($details['notes'] && $kind !== 'cancel')
+**Agenda**
+
+{!! nl2br(e($details['notes'])) !!}
+@endif
+
+@if ($kind === 'cancel')
+Open the attached calendar file if it is still in your calendar.
 @else
-**Location:** {{ e($meeting->location) }}
-@endif
-@endif
-@endcomponent
-
-@if ($meeting->diary_join_url)
-@component('mail::button', ['url' => $meeting->diary_join_url])
-Join meeting
-@endcomponent
-
-This link requires you to sign in with the email address that received this invitation.
-@endif
-
-@if ($meeting->notes)
-{{ $meeting->notes }}
+The attached calendar file adds the meeting to your calendar.
 @endif
 
 Thanks,<br>

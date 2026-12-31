@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\Meeting;
+use App\Services\MeetingInvitations;
+use App\Services\OfflineConflictGuard;
 use App\Services\RecurringMeetingService;
 use App\Services\ExternalCalendarSyncService;
 use App\Services\DailyInsightService;
@@ -39,6 +41,35 @@ class MeetingController extends ApiCrudController
     ];
 
 
+    /** What the app shows: the meeting plus its guest link and video setting. */
+    private function present(Meeting $meeting): array
+    {
+        return $meeting->toArray() + [
+            'invite_url' => $meeting->inviteUrl(),
+            'video_call' => (bool) $meeting->video_room,
+        ];
+    }
+
+    private function rules(): array
+    {
+        return ['attendees' => ['nullable', 'string', MeetingInvitations::limit()], 'video_call' => ['nullable', 'boolean']] + $this->rules;
+    }
+
+    public function show(Request $request, int $id): JsonResponse
+    {
+        return response()->json($this->present(Meeting::where('user_id', $request->user()->id)->findOrFail($id)));
+    }
+
+    public function destroy(Request $request, int $id): JsonResponse
+    {
+        $meeting = Meeting::where('user_id', $request->user()->id)->findOrFail($id);
+        if ($conflict = OfflineConflictGuard::check($request, $meeting)) return $conflict;
+        $meeting->delete();
+        app(MeetingInvitations::class)->deleted(collect([$meeting]));
+
+        return response()->json(['message' => 'Deleted.']);
+    }
+
     /**
      * Native mobile Meetings pagination. Keeping this override meeting-specific
      * lets the app request compact pages without changing pagination defaults
@@ -66,7 +97,8 @@ class MeetingController extends ApiCrudController
             $query->where('status', $request->query('status'));
         }
 
-        $items = $query->orderBy('start_at')->paginate($perPage)->withQueryString();
+        $items = $query->orderBy('start_at')->paginate($perPage)->withQueryString()
+            ->through(fn (Meeting $meeting) => $this->present($meeting));
 
         return response()->json($items);
     }
@@ -77,7 +109,7 @@ class MeetingController extends ApiCrudController
         $next = $meeting->status === 'completed' ? 'scheduled' : 'completed';
         $meeting->update(['status' => $next, 'meeting_status' => $next]);
 
-        return response()->json($meeting->fresh());
+        return response()->json($this->present($meeting->fresh()));
     }
 
     public function syncCalendar(Request $request, ExternalCalendarSyncService $service): JsonResponse
@@ -95,8 +127,11 @@ class MeetingController extends ApiCrudController
 
     public function store(Request $request): JsonResponse
     {
-        $data = $request->validate($this->rules);
+        $data = $request->validate($this->rules());
         $data['user_id'] = $request->user()->id;
+        $location = $data['location'] ?? null;
+        $data['video_room'] = (new Meeting)->roomFor((bool) ($data['video_call'] ?? blank($location)), $location);
+        unset($data['video_call']);
         if (empty($data['recurrence_frequency'])) {
             $data['recurrence_days_of_week'] = null;
             $data['recurrence_ends_at'] = null;
@@ -108,7 +143,9 @@ class MeetingController extends ApiCrudController
             app(RecurringMeetingService::class)->generateUpcoming($meeting);
         }
 
-        return response()->json($meeting, 201);
+        $emailed = app(MeetingInvitations::class)->created($meeting);
+
+        return response()->json($this->present($meeting) + ['invitations' => $emailed], 201);
     }
 
     /**
@@ -121,15 +158,19 @@ class MeetingController extends ApiCrudController
     {
         $meeting = Meeting::where('user_id', $request->user()->id)->findOrFail($id);
 
-        $data = $request->validate($this->rules);
+        $data = $request->validate($this->rules());
+        $location = array_key_exists('location', $data) ? $data['location'] : $meeting->location;
+        $data['video_room'] = $meeting->roomFor((bool) ($data['video_call'] ?? $meeting->video_room), $location);
+        unset($data['video_call']);
         if (empty($data['recurrence_frequency'])) {
             $data['recurrence_days_of_week'] = null;
             $data['recurrence_ends_at'] = null;
         }
 
         $meeting->update($data);
+        $emailed = app(MeetingInvitations::class)->updated($meeting);
 
-        return response()->json($meeting);
+        return response()->json($this->present($meeting) + ['invitations' => $emailed]);
     }
 
     /**
@@ -148,6 +189,7 @@ class MeetingController extends ApiCrudController
             ->get();
 
         $meetings->each->delete();
+        app(MeetingInvitations::class)->deleted($meetings);
 
         return response()->json([
             'message' => "{$meetings->count()} item(s) deleted.",

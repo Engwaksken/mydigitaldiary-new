@@ -34,6 +34,26 @@
                     </a>
                 </div>
             @endif
+            @if (empty($externalUrl) && $meeting->status === 'scheduled' && ($video = $meeting->videoUrl()))
+                <div class="mt-6">
+                    <a href="{{ $video }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700">
+                        <i class="fa-solid fa-video" aria-hidden="true"></i> {{ (int) $meeting->user_id === (int) auth()->id() ? 'Start video call' : 'Join video call' }}
+                    </a>
+                    @if (parse_url($video, PHP_URL_HOST) === 'meet.jit.si' && (int) $meeting->user_id === (int) auth()->id())
+                        <p class="mt-2 text-sm text-slate-600">Jitsi asks the host to sign in with Google, GitHub or Facebook to start the call.</p>
+                    @endif
+                </div>
+            @endif
+            @if ($meeting->status === 'scheduled' && ($inviteUrl = $meeting->inviteUrl()))
+                <div class="mt-6 border-t border-emerald-200 pt-4">
+                    <label for="meeting-invite-url" class="text-sm font-semibold text-slate-900">Link for guests</label>
+                    <div class="mt-1 flex flex-wrap gap-2">
+                        <input id="meeting-invite-url" type="text" readonly value="{{ $inviteUrl }}" class="pm-input min-w-0 flex-1 text-sm" onfocus="this.select()">
+                        <button type="button" class="apple-btn" onclick="var b=this,f=document.getElementById('meeting-invite-url');f.select();navigator.clipboard.writeText(f.value).then(function(){b.textContent='Copied'})">Copy link</button>
+                    </div>
+                    <p class="mt-1 text-sm text-slate-600">Anyone with this link can join without an account.</p>
+                </div>
+            @endif
             <a href="{{ route('meetings.index') }}" class="mt-6 inline-flex rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700">
                 Open my meetings
             </a>

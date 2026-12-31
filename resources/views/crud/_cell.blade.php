@@ -15,8 +15,11 @@
         $meetingLinkValue = trim((string) ($value ?? ''));
         $meetingSafeExternalUrl = $item->safe_external_url;
     @endphp
-    @if ($meetingLinkValue === '')
-    @elseif ($meetingSafeExternalUrl && $item->canBeJoinedBy(auth()->user()))
+    @if ($meetingLinkValue !== '' && ! $meetingSafeExternalUrl)
+        <span title="{{ $meetingLinkValue }}">{{ \Illuminate\Support\Str::limit($meetingLinkValue, 34) }}</span>
+    @endif
+    @if ($meetingLinkValue === '' && ! $item->video_room)
+    @elseif (($meetingSafeExternalUrl || $item->video_room) && $item->canBeJoinedBy(auth()->user()))
         <a href="{{ $item->diary_join_url }}"
            class="inline-flex items-center gap-1 text-[var(--brand-1)] hover:underline font-semibold"
            title="Join meeting">
@@ -34,8 +37,6 @@
             <i class="fa-solid fa-eye text-[10px]" aria-hidden="true"></i>
             View link
         </button>
-    @else
-        <span title="{{ $meetingLinkValue }}">{{ \Illuminate\Support\Str::limit($meetingLinkValue, 34) }}</span>
     @endif
 @elseif ($isMeetingAttendeesField)
     @php

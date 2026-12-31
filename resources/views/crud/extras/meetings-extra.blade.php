@@ -101,6 +101,14 @@
                 </div>
 
                 <div>
+                    <label class="meeting-label" for="multi-video-call">Video call</label>
+                    <select name="video_call" id="multi-video-call" class="pm-input mt-1 w-full">
+                        <option value="1" @selected(old('video_call', '1') === '1')>Create a video link</option>
+                        <option value="0" @selected(old('video_call') === '0')>No video link</option>
+                    </select>
+                </div>
+
+                <div>
                     <label class="meeting-label">Status</label>
                     <select
                         name="status"

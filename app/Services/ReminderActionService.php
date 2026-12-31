@@ -316,8 +316,9 @@ class ReminderActionService
 
         $this->sources = [];
         $this->markNotificationsRead($reminder, $user);
+        $emailed = $source instanceof Meeting ? app(MeetingInvitations::class)->updated($source) : ['sent' => 0, 'failed' => []];
 
-        return 'Moved to '.$at->format('D j M Y, g:i A').'.';
+        return 'Moved to '.$at->format('D j M Y, g:i A').'.'.MeetingInvitations::summary($emailed);
     }
 
     public function markNotificationsRead(Reminder $reminder, User $user): void
