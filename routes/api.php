@@ -315,6 +315,9 @@ Route::middleware(['auth:sanctum', 'verified.api', 'free-plan.api', 'mobile.idem
     Route::get('reminders/due-now', [\App\Http\Controllers\Api\ReminderController::class, 'dueNow']);
     Route::post('reminders/toggle-mute', [\App\Http\Controllers\Api\ReminderController::class, 'toggleMute']);
     Route::get('reminders/items-for-module', [\App\Http\Controllers\Api\ReminderController::class, 'itemsForModule']);
+    Route::get('reminders/{reminder}/details', [ReminderController::class, 'details'])->whereNumber('reminder');
+    Route::post('reminders/{reminder}/complete', [ReminderController::class, 'complete'])->whereNumber('reminder');
+    Route::post('reminders/{reminder}/reschedule', [ReminderController::class, 'reschedule'])->whereNumber('reminder');
     // Add Expense budget picker + list summary (before the expenses apiResource).
     Route::get('expenses/budget-options', [ExpenseController::class, 'budgetOptions'])->name('expenses.budget-options');
     Route::get('expenses/summary', [ExpenseController::class, 'summary'])->name('expenses.summary');

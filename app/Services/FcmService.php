@@ -53,12 +53,15 @@ class FcmService
         }
 
         $projectId = config('services.firebase.project_id');
-        $webpush = $this->webpushOptions($title, $body, $data);
+        // Browsers can open a page the mobile app has no screen for.
+        $webData = ['link' => $data['web_link'] ?? $data['link'] ?? ''] + $data;
+        unset($data['web_link'], $webData['web_link']);
+        $webpush = $this->webpushOptions($title, $body, $webData);
 
         // Unread in-app notifications, for the launcher icon badge. The app
         // also reads data.unread_count to refresh its own badge.
         $unread = $this->unreadCount($user);
-        $data['unread_count'] = $unread;
+        $data['unread_count'] = $webData['unread_count'] = $unread;
 
         foreach ($user->deviceTokens as $device) {
             if (! empty($data['rings_on_phone']) && $device->platform === 'android') {
@@ -74,7 +77,7 @@ class FcmService
                         'title' => $title,
                         'body' => $body,
                     ],
-                    'data' => array_map('strval', $data), // FCM data payloads must be string => string
+                    'data' => array_map('strval', $device->platform === 'web' ? $webData : $data), // FCM data payloads must be string => string
                     // Browser / installed web app tokens (platform 'web').
                     // Ignored by FCM for Android/iOS tokens and vice versa.
                     'webpush' => $webpush,

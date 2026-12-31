@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Models\Reminder;
 use App\Models\SiteSetting;
+use App\Services\ReminderActionService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -54,7 +55,7 @@ class ReminderNotification extends Notification
                 'reminderTitle' => (string) $this->reminder->title,
                 'reminderMessage' => $this->reminder->message ?: 'This is your scheduled reminder.',
                 'frequency' => (string) $this->reminder->frequency,
-                'dashboardUrl' => url('/dashboard'),
+                'openUrl' => app(ReminderActionService::class)->openUrl($this->reminder),
             ]);
     }
 
@@ -65,6 +66,8 @@ class ReminderNotification extends Notification
             ? 'overdue'
             : (preg_match('/(?:^|:)nudge:[0-2]$/', $signature) === 1 ? 'pre_due' : 'scheduled');
 
+        $actions = app(ReminderActionService::class);
+
         return [
             'reminder_id' => $this->reminder->id,
             'title' => $this->reminder->title,
@@ -73,6 +76,9 @@ class ReminderNotification extends Notification
             'source_type' => $this->reminder->source_type,
             'source_id' => $this->reminder->source_id,
             'reminder_stage' => $stage,
+            'due_at' => $actions->due($this->reminder)['at']->toIso8601String(),
+            'due_label' => $actions->dueLabel($this->reminder),
+            'open_url' => $actions->openUrl($this->reminder),
             'url' => \App\Services\ReminderCopyService::linkFor($this->reminder),
         ];
     }

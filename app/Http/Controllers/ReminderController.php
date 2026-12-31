@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\HandlesReminderActions;
 use App\Models\Reminder;
+use App\Services\ReminderActionService;
 use App\Services\ReminderItemLookupService;
 use App\Services\ReminderConsolidationService;
 use Illuminate\Http\Request;
 
 class ReminderController extends CrudController
 {
+    use HandlesReminderActions;
+
     protected string $model = Reminder::class;
     protected string $routeName = 'reminders';
     protected string $title = 'Reminder';
@@ -88,6 +92,40 @@ class ReminderController extends CrudController
         $this->consolidation->syncUser($request->user());
 
         return parent::index($request);
+    }
+
+    /** Where a reminder opens: when it is due, with Done and Reschedule. */
+    public function open(Request $request, int $reminder, ReminderActionService $actions)
+    {
+        $found = $this->ownReminders($request)->with('items')->find($reminder);
+        if (! $found) {
+            return redirect()->route('reminders.index')->with('info', 'That reminder no longer exists.');
+        }
+
+        $actions->markNotificationsRead($found, $request->user());
+        $occurrence = $this->occurrence($request);
+
+        return view('reminders.open', [
+            'reminder' => $found,
+            'details' => $actions->describe($found, $request->user(), $occurrence),
+            'due' => $occurrence?->format('Y-m-d\TH:i'),
+        ]);
+    }
+
+    public function complete(Request $request, int $reminder, ReminderActionService $actions)
+    {
+        $found = $this->ownReminders($request)->findOrFail($reminder);
+
+        return redirect()->route('reminders.index')
+            ->with('success', $actions->complete($found, $request->user(), $this->occurrence($request)));
+    }
+
+    public function reschedule(Request $request, int $reminder, ReminderActionService $actions)
+    {
+        $found = $this->ownReminders($request)->findOrFail($reminder);
+
+        return redirect()->route('reminders.index')
+            ->with('success', $actions->reschedule($found, $request->user(), $this->newTime($request), $this->occurrence($request)));
     }
 
     public function itemsForModule(Request $request)
@@ -278,7 +316,7 @@ class ReminderController extends CrudController
      * globally muted alarms (the dashboard bell icon) - a fast "mute
      * everything right now" that doesn't require editing every reminder.
      */
-    public function dueNow(Request $request)
+    public function dueNow(Request $request, ReminderActionService $actions)
     {
         if ($request->user()->alarms_muted) {
             return response()->json([]);
@@ -291,9 +329,15 @@ class ReminderController extends CrudController
             ->where('next_run_at', '<=', now()->addMinutes(30))
             ->orderBy('next_run_at')
             ->limit(5)
-            ->get(['id', 'title', 'message']);
+            ->get();
 
-        return response()->json($reminders);
+        return response()->json($reminders->map(fn (Reminder $reminder) => [
+            'id' => $reminder->id,
+            'title' => $reminder->title,
+            'message' => $reminder->message,
+            'due_label' => $actions->dueLabel($reminder),
+            'open_url' => $actions->openUrl($reminder),
+        ]));
     }
 
     /**

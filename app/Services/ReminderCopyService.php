@@ -29,7 +29,7 @@ class ReminderCopyService
             'income' => '/incomes',
             'budget' => '/budgets',
             'debt' => '/debts',
-            'plan', 'annualplan' => '/annual-plans',
+            'plan', 'annualplan', 'annual_plan' => '/annual-plans',
             'savingsgoal', 'savingscontribution' => '/savings',
             'personalgoal' => '/personal-goals',
             'healthcheckup' => '/health-checkups',
@@ -37,7 +37,7 @@ class ReminderCopyService
             'note' => '/notes',
             'spiritualpractice' => '/spiritual-practices',
             'networkcontact' => '/network-contacts',
-            'relationship' => '/relationships',
+            'relationship', 'personalrelationship' => '/relationships',
             'dietlog', 'exerciselog', 'sleeplog' => '/wellbeing',
             'project' => '/projects',
             default => '/reminders',
@@ -46,8 +46,22 @@ class ReminderCopyService
         return url($path);
     }
 
-    /** @return array{title:string, message:string, stage:string} */
+    /**
+     * The text to send, ending with when the item is or was due.
+     *
+     * @return array{title:string, message:string, stage:string}
+     */
     public function forDelivery(Reminder $reminder, User $user): array
+    {
+        $copy = $this->copyFor($reminder, $user);
+        $due = app(ReminderActionService::class)->dueLabel($reminder);
+        $copy['message'] = rtrim($copy['message']).(preg_match('/[.!?]$/', rtrim($copy['message'])) ? ' ' : '. ').$due.'.';
+
+        return $copy;
+    }
+
+    /** @return array{title:string, message:string, stage:string} */
+    private function copyFor(Reminder $reminder, User $user): array
     {
         $stage = $this->stage($reminder);
         $fallback = $this->fallback($reminder, $stage);

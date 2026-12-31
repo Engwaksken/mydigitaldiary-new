@@ -107,6 +107,47 @@ class DailyPlannerTaskReminderService
         return $primary;
     }
 
+    /**
+     * Reminders for the next time this task is still to be done. A repeating
+     * task rings for its next open day, not again for one already done.
+     */
+    public function syncNext(DailyPlanItem $item, User $user): ?Reminder
+    {
+        if (! $item->isRecurring()) {
+            return $this->sync($item, $user);
+        }
+
+        // A fixed reminder time belongs to one day only.
+        $date = $item->reminder_custom_at?->isPast() ? null : $this->nextOpenDay($item, $user);
+        if (! $date) {
+            $this->cancel($item, $user);
+
+            return null;
+        }
+
+        return $this->sync($item, $user, $date);
+    }
+
+    private function nextOpenDay(DailyPlanItem $item, User $user): ?Carbon
+    {
+        $closed = $item->occurrences()
+            ->where('user_id', $user->id)
+            ->whereDate('occurrence_date', '>=', today()->toDateString())
+            ->where(fn ($query) => $query->where('is_completed', true)->orWhere('is_skipped', true))
+            ->get()
+            ->map(fn ($occurrence) => $occurrence->occurrence_date->toDateString())
+            ->all();
+
+        $day = Carbon::today();
+        for ($ahead = 0; $ahead <= 366; $ahead++, $day->addDay()) {
+            if ($item->occursOn($day) && ! in_array($day->toDateString(), $closed, true)) {
+                return $day;
+            }
+        }
+
+        return null;
+    }
+
     public function cancel(DailyPlanItem $item, User $user): void
     {
         if (! Schema::hasTable('reminders')) return;

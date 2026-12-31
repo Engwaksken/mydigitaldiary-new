@@ -127,8 +127,10 @@
             </div>
             <h2 id="reminder-alarm-title" class="text-lg font-bold text-slate-800">Reminder</h2>
         </div>
-        <p id="reminder-alarm-message" class="text-sm text-slate-600 mb-5"></p>
-        <div class="flex justify-end">
+        <p id="reminder-alarm-message" class="text-sm text-slate-600 mb-2"></p>
+        <p id="reminder-alarm-due" class="text-sm font-semibold text-slate-800 mb-5"></p>
+        <div class="flex justify-end items-center gap-3">
+            <a id="reminder-alarm-open" href="{{ route('reminders.index') }}" class="text-sm font-semibold text-[var(--brand-1)] hover:underline">Mark done or reschedule</a>
             <button type="button" id="reminder-alarm-dismiss" class="inline-flex items-center gap-2 btn-primary text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm hover:shadow-md transition-all">
                 <i class="fa-solid fa-check" aria-hidden="true"></i>
                 <span>Dismiss</span>
@@ -195,6 +197,10 @@
                 document.getElementById('reminder-alarm-title').textContent = reminder.title;
                 document.getElementById('reminder-alarm-message').textContent =
                     reminder.message || 'This is your scheduled reminder.';
+                document.getElementById('reminder-alarm-due').textContent = reminder.due_label || '';
+                if (reminder.open_url) {
+                    document.getElementById('reminder-alarm-open').href = reminder.open_url;
+                }
                 dialog.dataset.reminderId = reminder.id;
                 if (typeof dialog.showModal === 'function') {
                     dialog.showModal();

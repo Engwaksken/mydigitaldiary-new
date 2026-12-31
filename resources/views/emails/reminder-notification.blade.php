@@ -44,8 +44,8 @@
                         <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin:0 auto 28px;">
                             <tr>
                                 <td align="center" bgcolor="{{ $primaryColor }}" style="border-radius:8px;background:{{ $primaryColor }};">
-                                    <a href="{{ $dashboardUrl }}" style="display:inline-block;padding:14px 28px;font-size:16px;line-height:1.2;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;background:{{ $primaryColor }};">
-                                        Open My Digital Diary
+                                    <a href="{{ $openUrl }}" style="display:inline-block;padding:14px 28px;font-size:16px;line-height:1.2;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;background:{{ $primaryColor }};">
+                                        Mark done or reschedule
                                     </a>
                                 </td>
                             </tr>

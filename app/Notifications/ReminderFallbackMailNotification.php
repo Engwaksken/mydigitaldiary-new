@@ -33,7 +33,7 @@ class ReminderFallbackMailNotification extends Notification
             ->subject('Reminder: ' . $this->reminder->title)
             ->greeting('Hi ' . trim((string) ($notifiable->name ?? 'there')) . ',')
             ->line($this->reminder->message ?: 'This is your scheduled reminder.')
-            ->action('Open My Digital Diary', url('/dashboard'))
+            ->action('Mark done or reschedule', app(\App\Services\ReminderActionService::class)->openUrl($this->reminder))
             ->line('You are receiving this because you set up a ' . $this->reminder->frequency . ' reminder.')
             ->salutation('Regards, My Digital Diary');
     }

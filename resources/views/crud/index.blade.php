@@ -631,6 +631,10 @@
 
                         // Muted second line: short secondary fields, then a note preview.
                         $pmSubParts = [];
+                        if ($routeName === 'reminders') {
+                            $pmReminderActions ??= app(\App\Services\ReminderActionService::class);
+                            $pmSubParts[] = '<a class="pm-dt-chip" title="Mark done or reschedule" href="' . e(route('reminders.open', $item->id)) . '"><i class="fa-solid fa-clock text-[10px]" aria-hidden="true"></i>' . e($pmReminderActions->isDone($item) ? 'Done' : $pmReminderActions->dueLabel($item)) . '</a>';
+                        }
                         if ($routeName === 'expenses') {
                             if ($item->relationLoaded('budget') && $item->budget) {
                                 $pmSubParts[] = '<span class="pm-dt-chip"><i class="fa-solid fa-wallet text-[10px]" aria-hidden="true"></i>' . e(\Illuminate\Support\Str::limit((string) $item->budget->category, 28)) . '</span>';
@@ -745,6 +749,11 @@
                                                 class="pm-dt-menu-item">
                                             <i class="fa-solid fa-eye" aria-hidden="true"></i> View details
                                         </button>
+                                        @if ($routeName === 'reminders')
+                                            <a href="{{ route('reminders.open', $item->id) }}" class="pm-dt-menu-item">
+                                                <i class="fa-solid fa-circle-check" aria-hidden="true"></i> Mark done or reschedule
+                                            </a>
+                                        @endif
                                         @if ($routeName === 'meetings' && $pmIsOwner)
                                             <a href="{{ route('meetings.notes', $item->id) }}#record-meeting" class="pm-dt-menu-item">
                                                 <i class="fa-solid fa-microphone" aria-hidden="true"></i> Record meeting

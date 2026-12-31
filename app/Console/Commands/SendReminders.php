@@ -6,6 +6,7 @@ use App\Models\Reminder;
 use App\Notifications\ReminderFallbackMailNotification;
 use App\Notifications\ReminderNotification;
 use App\Services\FcmService;
+use App\Services\ReminderActionService;
 use App\Services\ReminderCopyService;
 use App\Services\SmsService;
 use Illuminate\Console\Command;
@@ -22,7 +23,7 @@ class SendReminders extends Command
 
     protected $description = 'Send all due reminders and reschedule recurring ones';
 
-    public function handle(FcmService $fcm, ReminderCopyService $reminderCopy, SmsService $sms): int
+    public function handle(FcmService $fcm, ReminderCopyService $reminderCopy, SmsService $sms, ReminderActionService $actions): int
     {
         $now = Carbon::now();
 
@@ -135,6 +136,8 @@ class SendReminders extends Command
                         'target' => 'reminders',
                         'reminder_stage' => $copy['stage'],
                         'link' => ReminderCopyService::linkFor($reminder),
+                        'web_link' => $actions->openUrl($reminder),
+                        'due_at' => $actions->due($reminder)['at']->toIso8601String(),
                     ];
 
                     if ($reminder->module === Reminder::SEVERAL_TIMES_MODULE) $data['rings_on_phone'] = '1';

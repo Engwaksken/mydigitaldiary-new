@@ -18,14 +18,25 @@ class Reminder extends Model
     protected $fillable = [
         'user_id', 'title', 'module', 'message', 'frequency', 'interval_minutes',
         'next_run_at', 'channel', 'is_active', 'alarm_enabled',
-        'source_type', 'source_id', 'source_signature', 'is_archived',];
+        'source_type', 'source_id', 'source_signature', 'is_archived', 'completed_at',];
 
     protected $casts = [
         'next_run_at' => 'datetime',
+        'completed_at' => 'datetime',
         'is_active' => 'boolean',
         'alarm_enabled' => 'boolean',
         'interval_minutes' => 'integer',
     ];
+
+    protected static function booted(): void
+    {
+        // A reminder given a new time is open again.
+        static::saving(function (Reminder $reminder): void {
+            if ($reminder->completed_at && $reminder->isDirty('next_run_at') && ! $reminder->isDirty('completed_at')) {
+                $reminder->completed_at = null;
+            }
+        });
+    }
 
     public function user()
     {

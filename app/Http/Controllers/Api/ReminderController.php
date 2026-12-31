@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\HandlesReminderActions;
 use App\Models\Reminder;
+use App\Services\ReminderActionService;
 use App\Services\ReminderItemLookupService;
 use App\Services\ReminderConsolidationService;
 use App\Services\ReminderCopyService;
@@ -11,6 +13,8 @@ use Illuminate\Http\Request;
 
 class ReminderController extends ApiCrudController
 {
+    use HandlesReminderActions;
+
     protected string $model = Reminder::class;
 
     protected array $rules = [
@@ -65,6 +69,10 @@ class ReminderController extends ApiCrudController
             ->orderByDesc('id')
             ->get();
 
+        $actions = app(ReminderActionService::class);
+        $actions->preload($reminders);
+        $reminders->each(fn (Reminder $reminder) => $reminder->setAttribute('due_label', $actions->dueLabel($reminder)));
+
         $stats = [
             'active' => (clone $query)->where('is_active', true)->count(),
             'daily' => (clone $query)->where('frequency', 'daily')->count(),
@@ -88,6 +96,35 @@ class ReminderController extends ApiCrudController
         $module = $request->query('module', '');
 
         return response()->json($this->lookup->optionsFor($module, $request->user()->id));
+    }
+
+    /** What the app shows when a reminder is opened. */
+    public function details(Request $request, int $reminder, ReminderActionService $actions): JsonResponse
+    {
+        $found = $this->ownReminders($request)->with('items')->findOrFail($reminder);
+
+        $occurrence = $this->occurrence($request)
+            ?? ($request->boolean('just_rang') ? $actions->justRang($found) : null);
+
+        return response()->json(['data' => $actions->describe($found, $request->user(), $occurrence)]);
+    }
+
+    public function complete(Request $request, int $reminder, ReminderActionService $actions): JsonResponse
+    {
+        $found = $this->ownReminders($request)->findOrFail($reminder);
+
+        return response()->json([
+            'message' => $actions->complete($found, $request->user(), $this->occurrence($request)),
+        ]);
+    }
+
+    public function reschedule(Request $request, int $reminder, ReminderActionService $actions): JsonResponse
+    {
+        $found = $this->ownReminders($request)->findOrFail($reminder);
+
+        return response()->json([
+            'message' => $actions->reschedule($found, $request->user(), $this->newTime($request), $this->occurrence($request)),
+        ]);
     }
 
     public function store(Request $request): JsonResponse
@@ -175,7 +212,7 @@ class ReminderController extends ApiCrudController
      * mobile app is expected to poll this periodically while active
      * and show its own popup/sound, mirroring the web behavior.
      */
-    public function dueNow(Request $request, ReminderCopyService $copy): JsonResponse
+    public function dueNow(Request $request, ReminderCopyService $copy, ReminderActionService $actions): JsonResponse
     {
         if ($request->user()->alarms_muted) {
             return response()->json([]);
@@ -190,7 +227,7 @@ class ReminderController extends ApiCrudController
             ->limit(5)
             ->get(['id', 'title', 'message', 'next_run_at', 'source_type', 'source_id', 'source_signature', 'module']);
 
-        return response()->json($reminders->map(function (Reminder $reminder) use ($copy, $request): array {
+        return response()->json($reminders->map(function (Reminder $reminder) use ($copy, $request, $actions): array {
             $message = $copy->forDelivery($reminder, $request->user());
 
             return [
@@ -201,6 +238,7 @@ class ReminderController extends ApiCrudController
                 'source_type' => $reminder->source_type,
                 'source_id' => $reminder->source_id,
                 'reminder_stage' => $message['stage'],
+                'due_at' => $actions->due($reminder)['at']->toIso8601String(),
                 'link' => ReminderCopyService::linkFor($reminder),
             ];
         }));

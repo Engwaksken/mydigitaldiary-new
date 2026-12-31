@@ -81,6 +81,13 @@ class NotificationCenterService
             $title = $title ?: 'Reminder';
             $message = $message ?: 'You have a new reminder.';
             $route = RouteSafe::route('reminders.index', route('dashboard'));
+            if (! empty($data['reminder_id'])) {
+                $route = route('reminders.open', array_filter([
+                    'reminder' => (int) $data['reminder_id'],
+                    'due' => $data['due_at'] ?? null,
+                ]));
+                $cta = 'Mark done or reschedule';
+            }
             $icon = 'fa-bell';
             $tone = 'sky';
         } elseif ($class === 'DailyTopTasksNotification') {

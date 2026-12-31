@@ -587,6 +587,9 @@ Route::middleware(['auth', 'verified', \App\Http\Middleware\EnsureSubscribedOrOr
     Route::get('reminders/due-now', [ReminderController::class, 'dueNow'])->name('reminders.due-now');
     Route::post('reminders/toggle-mute', [ReminderController::class, 'toggleMute'])->name('reminders.toggle-mute');
     Route::get('reminders/items-for-module', [ReminderController::class, 'itemsForModule'])->name('reminders.items-for-module');
+    Route::get('reminders/{reminder}/open', [ReminderController::class, 'open'])->whereNumber('reminder')->name('reminders.open');
+    Route::post('reminders/{reminder}/complete', [ReminderController::class, 'complete'])->whereNumber('reminder')->name('reminders.complete');
+    Route::post('reminders/{reminder}/reschedule', [ReminderController::class, 'reschedule'])->whereNumber('reminder')->name('reminders.reschedule');
     Route::resource('reminders', ReminderController::class);
 
     Route::resource('education-plans', EducationPlanController::class)->except(['show']);
