@@ -139,6 +139,45 @@ class DailyStepService
         });
     }
 
+    /**
+     * Steps for a day that is over. Today, and days too long ago for a phone
+     * to still know about, are left alone.
+     */
+    public function recordEarlierDay(User $user, string $date, int $steps): void
+    {
+        $today = Carbon::now($user->timezone ?: config('app.timezone', 'Africa/Kampala'))->toDateString();
+
+        if ($steps <= 0 || $date >= $today || $date < Carbon::parse($today)->subDays(60)->toDateString()) {
+            return;
+        }
+
+        $row = DailyStep::query()
+            ->where('user_id', $user->id)
+            ->whereDate('tracking_date', $date)
+            ->first()
+            ?? new DailyStep([
+                'user_id' => $user->id,
+                'tracking_date' => $date,
+                'steps' => 0,
+                'daily_goal' => $this->currentGoal($user),
+                'is_tracking' => true,
+            ]);
+
+        if ($steps <= (int) $row->steps) {
+            return;
+        }
+
+        $row->steps = $steps;
+        $row->last_synced_at = now();
+        $row->save();
+
+        try {
+            app(DailyWellbeingSyncService::class)->sync($user, $date);
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
+    }
+
     public function strideLengthM(User $user): float
     {
         $heightCm = optional(

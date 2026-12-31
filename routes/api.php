@@ -309,6 +309,7 @@ Route::middleware(['auth:sanctum', 'verified.api', 'free-plan.api', 'mobile.idem
     Route::post('wellbeing/steps/start', [\App\Http\Controllers\Api\DailyStepController::class, 'start']);
     Route::post('wellbeing/steps/stop', [\App\Http\Controllers\Api\DailyStepController::class, 'stop']);
     Route::post('wellbeing/steps/sync', [\App\Http\Controllers\Api\DailyStepController::class, 'sync']);
+    Route::post('wellbeing/steps/days', [\App\Http\Controllers\Api\DailyStepController::class, 'days']);
 
     // Full module set — every web CRUD module now has a matching JSON
     // endpoint here, following the exact same ApiCrudController pattern.

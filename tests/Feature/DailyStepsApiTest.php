@@ -124,4 +124,34 @@ class DailyStepsApiTest extends TestCase
             ->assertJsonPath('data.0.distance_km', 1.5)
             ->assertJsonPath('data.0.distance_source', 'estimated');
     }
+
+    public function test_earlier_days_counted_by_the_phone_are_saved_and_never_lowered(): void
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $today = now($user->timezone ?: config('app.timezone'));
+        $day = fn (int $ago) => $today->copy()->subDays($ago)->toDateString();
+
+        $send = fn (array $days) => $this->postJson('/api/wellbeing/steps/days', ['days' => $days]);
+
+        $send([
+            ['date' => $day(2), 'steps' => 4000],
+            ['date' => $day(1), 'steps' => 6100],
+            ['date' => $day(0), 'steps' => 900],
+            ['date' => $day(-1), 'steps' => 900],
+            ['date' => $day(90), 'steps' => 900],
+        ])->assertOk();
+        $send([['date' => $day(1), 'steps' => 10]])->assertOk();
+
+        $this->assertSame(
+            [$day(1) => 6100, $day(2) => 4000],
+            \App\Models\DailyStep::where('user_id', $user->id)->orderByDesc('tracking_date')->get()
+                ->mapWithKeys(fn ($row) => [$row->tracking_date->toDateString() => $row->steps])->all()
+        );
+        $this->assertSame(6100, (int) \App\Models\DailyWellbeingLog::where('user_id', $user->id)
+            ->whereDate('log_date', $day(1))->value('steps'));
+
+        $this->getJson('/api/wellbeing/steps')->assertJsonPath('data.steps', 0);
+        $send([['date' => 'yesterday', 'steps' => 5]])->assertUnprocessable();
+    }
 }

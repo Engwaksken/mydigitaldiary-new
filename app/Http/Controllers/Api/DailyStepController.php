@@ -88,4 +88,20 @@ class DailyStepController extends Controller
             'data' => $this->steps->payload($request->user()),
         ]);
     }
+
+    /** Earlier days the phone counted while the app was closed or offline. */
+    public function days(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'days' => ['required', 'array', 'min:1', 'max:60'],
+            'days.*.date' => ['required', 'date_format:Y-m-d'],
+            'days.*.steps' => ['required', 'integer', 'min:0', 'max:1000000'],
+        ]);
+
+        foreach ($validated['days'] as $day) {
+            $this->steps->recordEarlierDay($request->user(), $day['date'], (int) $day['steps']);
+        }
+
+        return response()->json(['message' => 'Steps synchronised.']);
+    }
 }
